@@ -208,6 +208,7 @@
       <input type="search" id="q" placeholder="Search: name, vendor, ID, account, check #" aria-label="Search requests">
       <div class="chips" id="statusChips"></div>
       <select id="orgFilter" aria-label="Organization"><option value="">All organizations</option><option value="GBC">GBC</option><option value="ICA">ICA</option><option value="FRH">FRH</option></select>
+      <select id="cardFilter" aria-label="Card"></select>
       <select id="fyFilter" aria-label="Fiscal year"></select>
       <span class="spacer"></span>
       <button type="button" class="btn" id="exportCsv">Export CSV</button>
@@ -276,7 +277,7 @@
   const $ = (sel) => document.querySelector(sel);
   const $$ = (sel) => Array.from(document.querySelectorAll(sel));
   let DATA = null;
-  const filter = { status: 'open', org: '', fy: '', q: '' };
+  const filter = { status: 'open', org: '', card: '', fy: '', q: '' };
   let current = null;   // the open request as the sheet has it
   let fileShown = 0;
 
@@ -411,6 +412,7 @@
       DATA.folderSet ? '' : '<b>No receipt folder:</b> put the Purchase Orders folder link on the Settings tab of the Sheet, or staff can&rsquo;t send receipts.',
     ].filter(Boolean).join('<br>');
     fillFiscalYears();
+    fillCards();
     renderList();
     if (current) {
       const fresh = DATA.requests.find((r) => r.id === current.id);
@@ -432,10 +434,39 @@
     filter.fy = sel.value;
   }
 
+  /**
+   * Every card, grouped by whose card it is: the Cardholders list plus any
+   * other name on a request (a retired card, or "Someone else"). The
+   * organization picked in the filter comes first, since its staff can use
+   * another organization's card.
+   */
+  function fillCards() {
+    const names = {};
+    const add = (org, name) => {
+      if (!org || !name) return;
+      const key = org + '|' + name.toLowerCase();
+      if (!names[key]) names[key] = { org: org, name: name };
+    };
+    DATA.cardholders.forEach((c) => add(c.org, c.name));
+    DATA.requests.forEach((r) => { if (r.type === 'Credit card') add(r.cardOrg || r.org, String(r.cardholder || '').trim()); });
+    const orgs = Object.keys(ORG_NAMES);
+    if (filter.org) orgs.sort((a, b) => (b === filter.org) - (a === filter.org));
+    const sel = $('#cardFilter');
+    sel.innerHTML = '<option value="">All cards</option>' + orgs.map((org) => {
+      const list = Object.keys(names).filter((k) => names[k].org === org).sort((a, b) => names[a].name.localeCompare(names[b].name));
+      return list.length ? '<optgroup label="' + org + ' cards">' + list.map((k) =>
+        '<option value="' + esc(k) + '">' + esc(names[k].name) + '</option>').join('') + '</optgroup>' : '';
+    }).join('');
+    sel.value = names[filter.card] ? filter.card : '';
+    filter.card = sel.value;
+  }
+
   function matches(r, status) {
     if (status === 'open' && r.status !== 'New' && r.status !== 'Approved') return false;
     if (status !== 'open' && status !== 'all' && r.status !== status) return false;
     if (filter.org && r.org !== filter.org) return false;
+    if (filter.card && (r.type !== 'Credit card' ||
+      (r.cardOrg || r.org) + '|' + String(r.cardholder || '').trim().toLowerCase() !== filter.card)) return false;
     if (filter.fy && fiscalYear(r.date) !== filter.fy) return false;
     if (filter.q) {
       const hay = [r.id, r.org, r.type, r.payTo, r.requestedBy, r.email, r.description, r.accounts, r.cardholder, r.cardOrg, r.checkNo,
@@ -1227,7 +1258,8 @@
   });
 
   $('#q').addEventListener('input', () => { filter.q = $('#q').value.trim(); renderList(); });
-  $('#orgFilter').addEventListener('change', () => { filter.org = $('#orgFilter').value; renderList(); });
+  $('#orgFilter').addEventListener('change', () => { filter.org = $('#orgFilter').value; fillCards(); renderList(); });
+  $('#cardFilter').addEventListener('change', () => { filter.card = $('#cardFilter').value; renderList(); });
   $('#fyFilter').addEventListener('change', () => { filter.fy = $('#fyFilter').value; renderList(); });
   $('#refresh').addEventListener('click', () => load().then(() => toast('Up to date.', true)).catch(fail));
   $('#exportCsv').addEventListener('click', exportCsv);
