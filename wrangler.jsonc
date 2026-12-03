@@ -37,7 +37,7 @@
     "ACCESS_TEAM_DOMAIN": "gbc-ica.cloudflareaccess.com",
     "ACCESS_AUD": "e28ec1507af5d97166f98f0ddb3096d5bd1cd2173a3c9cad7f5b8b0bdeff98f1",
     // "true" only while the Sheet is being imported.
-    "ALLOW_IMPORT": "true"
+    "ALLOW_IMPORT": "false"
   }
   // Secrets (set with `wrangler secret put`, never in this file):
   //   STAFF_CODE, APPROVAL_SECRET
