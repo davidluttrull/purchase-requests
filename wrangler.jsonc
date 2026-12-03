@@ -1,0 +1,45 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "purchase-requests",
+  "main": "src/index.js",
+  "compatibility_date": "2026-11-01",
+  "observability": { "enabled": true },
+
+  // The pages in public/ are served as they are. Only /api goes to the Worker.
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api", "/api/*"]
+  },
+
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "purchase-requests",
+      "database_id": "e882467e-bac0-4bb1-ab65-b2c099bd6d3d",
+      "migrations_dir": "migrations"
+    }
+  ],
+
+  // Hourly: an office email that was cut off mid-send gets one more try.
+  "triggers": { "crons": ["17 * * * *"] },
+
+  "routes": [
+    { "pattern": "purchases.gbcweb.app", "custom_domain": true }
+  ],
+
+  "vars": {
+    "SITE_URL": "https://purchases.gbcweb.app",
+    "MAIL_FROM": "business@indianachristianacademy.org",
+    "MAIL_FROM_NAME": "Business Office",
+    "TIMEZONE": "America/Indiana/Indianapolis",
+    // Cloudflare Access app "Purchase Office" (Zero Trust team gbc-ica)
+    "ACCESS_TEAM_DOMAIN": "gbc-ica.cloudflareaccess.com",
+    "ACCESS_AUD": "e28ec1507af5d97166f98f0ddb3096d5bd1cd2173a3c9cad7f5b8b0bdeff98f1",
+    // "true" only while the Sheet is being imported.
+    "ALLOW_IMPORT": "true"
+  }
+  // Secrets (set with `wrangler secret put`, never in this file):
+  //   STAFF_CODE, APPROVAL_SECRET
+  //   GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_REFRESH_TOKEN
+}

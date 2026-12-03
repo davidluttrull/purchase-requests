@@ -1,0 +1,1409 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Purchase Requests: Business Office</title>
+<meta name="theme-color" content="#2B3440">
+<meta name="robots" content="noindex">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="icon" type="image/png" href="../icon-192.png">
+<!--
+  The business office page for purchase requests: every request, with its
+  receipt, to check, correct, approve and mark paid; and the account,
+  cardholder and email lists. It uses the plain business office look, with
+  each organization's color on its badges.
+-->
+<style>
+  :root {
+    --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --bg: #F4F5F7; --card: #FFFFFF; --ink: #1C232B; --muted: #5B6470; --line: #E1E4E8; --line-strong: #CBD0D6;
+    --input: #FFFFFF; --step-bg: #EEF0F3; --step-line: #CBD0D6; --hover: #F1F3F6; --sel: #E6EEF8;
+    --band: #2B3440; --band-sub: #C9CFD8; --btn: #2563A8; --btn-ink: #FFFFFF; --focus: #2563A8;
+    --danger: #B3261E; --danger-ink: #FFFFFF; --ok: #2F6B4F; --warn-bg: #FDF0D5; --warn-ink: #7A4E00;
+    --gbc: #233617; --ica: #172233; --frh: #B81D24;
+    --s-new: #FFF6DD; --s-new-ink: #6B4E00; --s-approved: #E5EEF9; --s-approved-ink: #1F4E86;
+    --s-paid: #E6F3EA; --s-paid-ink: #24603F; --s-void: #ECECEC; --s-void-ink: #555;
+    --s-denied: #FBE4E4; --s-denied-ink: #8A1F17;
+    --r: 6px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --bg: #11151A; --card: #1A2027; --ink: #E7EAEE; --muted: #A0A8B3; --line: #2A323C; --line-strong: #39434F;
+      --input: #141A20; --step-bg: #232B35; --step-line: #39434F; --hover: #202831; --sel: #22344A;
+      --btn: #3B7DD8; --focus: #6AA5F0; --danger: #F2B8B5; --danger-ink: #2A0E0C; --ok: #7CC4A0; --warn-bg: #3A2F16; --warn-ink: #F0C66B;
+      --gbc: #4E7A35; --ica: #3A5277; --frh: #C8323A;
+      --s-new: #3A2F16; --s-new-ink: #F0C66B; --s-approved: #1E3550; --s-approved-ink: #9CC3F0;
+      --s-paid: #183A29; --s-paid-ink: #8FD3AE; --s-void: #2E3236; --s-void-ink: #A9AEB3;
+      --s-denied: #3D1C1A; --s-denied-ink: #F2B8B5;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.4 var(--font); }
+  button, input, textarea, select { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  [hidden] { display: none !important; }
+  input:focus, textarea:focus, select:focus, button:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+
+  .top { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; padding: calc(10px + env(safe-area-inset-top)) 18px 0; background: var(--band); color: #fff; }
+  .brand { display: grid; padding-bottom: 10px; }
+  .brand b { font-size: 18px; }
+  .brand span { font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: var(--band-sub); }
+  .tabs { display: flex; gap: 4px; align-self: flex-end; }
+  .tab { border: 0; background: none; color: var(--band-sub); padding: 10px 14px; border-bottom: 3px solid transparent; font-weight: 600; }
+  .tab[aria-selected="true"] { color: #fff; border-bottom-color: #8FB4E3; }
+  .who { margin-left: auto; padding-bottom: 10px; font-size: 13px; color: var(--band-sub); }
+  .who a { color: #fff; text-decoration: underline; padding: 4px; }
+  .banner a { color: inherit; font-weight: 700; }
+
+  .banner { background: var(--warn-bg); color: var(--warn-ink); padding: 8px 18px; font-size: 14px; }
+
+  .btn { min-height: 40px; padding: 0 14px; border-radius: var(--r); border: 1px solid var(--step-line); background: var(--step-bg); color: var(--ink); font-weight: 600; white-space: nowrap; }
+  .btn:hover { filter: brightness(.97); }
+  .btn.primary { background: var(--btn); border-color: var(--btn); color: var(--btn-ink); }
+  .btn.danger { color: var(--danger); }
+  .btn:disabled { opacity: .55; cursor: default; }
+  .linkbtn { background: none; border: 0; color: var(--btn); padding: 4px 0; text-decoration: underline; font-weight: 600; }
+
+  /* Requests view */
+  .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 12px 18px; border-bottom: 1px solid var(--line); background: var(--card); }
+  .toolbar input[type="search"], .toolbar select { min-height: 40px; padding: 6px 10px; border: 1px solid var(--line-strong); border-radius: var(--r); background: var(--input); }
+  .toolbar input[type="search"] { flex: 1 1 220px; min-width: 160px; }
+  .chips { display: flex; gap: 4px; flex-wrap: wrap; }
+  .chip { min-height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--step-line); background: var(--step-bg); font-size: 14px; font-weight: 600; }
+  .chip[aria-pressed="true"] { background: var(--band); border-color: var(--band); color: #fff; }
+  .chip .n { font-weight: 400; opacity: .8; margin-left: 4px; font-variant-numeric: tabular-nums; }
+  .spacer { flex: 1; }
+
+  .split { display: grid; grid-template-columns: minmax(320px, 420px) 1fr; height: calc(100vh - var(--head, 140px)); }
+  .list { overflow-y: auto; border-right: 1px solid var(--line); background: var(--card); }
+  .item { display: grid; grid-template-columns: 4px 1fr auto; gap: 0 12px; width: 100%; padding: 10px 14px 10px 0; border: 0; border-bottom: 1px solid var(--line); background: none; text-align: left; }
+  .item:hover { background: var(--hover); }
+  .item[aria-current="true"] { background: var(--sel); }
+  .item .bar { grid-column: 1; grid-row: 1 / span 3; border-radius: 0 3px 3px 0; }
+  .item .l1, .item .l2, .item .l3 { grid-column: 2; }
+  .item .l1 { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; font-size: 13px; color: var(--muted); }
+  .item .l2 { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .item .l3 { font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .item .amt { grid-column: 3; grid-row: 2 / span 2; align-self: center; justify-self: end; font-weight: 700; font-variant-numeric: tabular-nums; font-size: 16px; }
+  /* In QB / Not in QB sits over the space saved for it above the amount, outside the item so it doesn't open the request. */
+  .row { position: relative; }
+  .item .qbspace { grid-column: 3; grid-row: 1; width: 84px; height: 26px; }
+  .qb { position: absolute; top: 10px; right: 14px; width: 84px; height: 26px; padding: 0 8px; border-radius: 999px; font-size: 12.5px; font-weight: 700;
+    white-space: nowrap; border: 1px dashed var(--line-strong); background: var(--card); color: var(--muted); }
+  .qb:hover { border-color: var(--muted); color: var(--ink); }
+  .qb[aria-pressed="true"] { border: 1px solid var(--ok); background: var(--ok); color: #fff; }
+  .qb[aria-pressed="true"]:hover { filter: brightness(1.08); color: #fff; }
+  .qb:disabled { opacity: .6; cursor: progress; }
+  .empty { padding: 30px 18px; color: var(--muted); text-align: center; }
+  .sum { padding: 8px 14px; font-size: 13px; color: var(--muted); border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+
+  .badge { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+  .org-GBC { background: var(--gbc); color: #fff; }
+  .org-ICA { background: var(--ica); color: #fff; }
+  .org-FRH { background: var(--frh); color: #fff; }
+  .st-New { background: var(--s-new); color: var(--s-new-ink); }
+  .st-Approved { background: var(--s-approved); color: var(--s-approved-ink); }
+  .st-Paid { background: var(--s-paid); color: var(--s-paid-ink); }
+  .st-Void { background: var(--s-void); color: var(--s-void-ink); }
+  .st-Denied { background: var(--s-denied); color: var(--s-denied-ink); }
+  .flag { background: var(--warn-bg); color: var(--warn-ink); }
+
+  .detail { overflow-y: auto; padding: 16px 20px 40px; }
+  .detail .none { color: var(--muted); padding: 40px 0; text-align: center; }
+  .d-head { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 12px; }
+  .d-head h2 { margin: 0; font-size: 24px; }
+  .d-head .actions { margin-left: auto; display: flex; gap: 6px; flex-wrap: wrap; }
+  .back { display: none; }
+  .meta { font-size: 13px; color: var(--muted); margin: -4px 0 12px; }
+  .cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+  .panel { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 14px 16px; }
+  .panel + .panel { margin-top: 12px; }
+  .panel h3 { margin: 0 0 8px; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  .receipt iframe { width: 100%; height: 640px; border: 1px solid var(--line); border-radius: var(--r); background: #fff; }
+  .receipt .files { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; font-size: 14px; }
+  .receipt .files a { color: var(--btn); font-weight: 600; }
+  .receipt .files a[aria-current="true"] { color: var(--ink); text-decoration: none; }
+  .nofile { padding: 24px; text-align: center; border: 2px dashed var(--line-strong); border-radius: var(--r); color: var(--muted); }
+
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; }
+  .f { display: grid; gap: 3px; font-size: 13px; color: var(--muted); }
+  .f.wide { grid-column: 1 / -1; }
+  .f input, .f select, .f textarea { min-height: 38px; padding: 6px 9px; border: 1px solid var(--line-strong); border-radius: var(--r); background: var(--input); font-size: 15px; color: var(--ink); width: 100%; }
+  .f textarea { min-height: 70px; resize: vertical; }
+  .lines { display: grid; gap: 6px; }
+  .lrow { display: flex; gap: 6px; }
+  .lrow select.org { flex: 0 0 76px; }
+  .lrow select { flex: 1; min-width: 0; min-height: 38px; padding: 6px 9px; border: 1px solid var(--line-strong); border-radius: var(--r); background: var(--input); }
+  .lrow input { width: 110px; min-height: 38px; padding: 6px 9px; border: 1px solid var(--line-strong); border-radius: var(--r); background: var(--input); text-align: right; font-variant-numeric: tabular-nums; }
+  .lrow .x { width: 38px; border: 1px solid var(--line-strong); border-radius: var(--r); background: var(--step-bg); font-size: 18px; }
+  .lsum { font-size: 13px; font-weight: 600; }
+  .lsum.off { color: var(--danger); }
+  .savebar { display: flex; gap: 8px; align-items: center; margin-top: 12px; }
+  .savebar .note { font-size: 13px; color: var(--muted); }
+
+  /* Settings view */
+  .settings { max-width: 1100px; margin: 0 auto; padding: 16px 18px 60px; display: grid; gap: 16px; }
+  .settings h2 { margin: 0 0 4px; font-size: 18px; }
+  .settings p.help { margin: 0 0 10px; color: var(--muted); font-size: 14px; }
+  .orgtabs { display: flex; gap: 4px; margin-bottom: 10px; }
+  table.edit { width: 100%; border-collapse: collapse; font-size: 14px; }
+  table.edit th { text-align: left; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); padding: 6px 4px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--card); }
+  table.edit td { padding: 3px 4px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  table.edit input[type="text"], table.edit input[type="email"], table.edit select { width: 100%; min-height: 34px; padding: 4px 7px; border: 1px solid transparent; border-radius: 4px; background: transparent; }
+  table.edit input[type="text"]:hover, table.edit input[type="email"]:hover, table.edit select:hover { border-color: var(--line-strong); }
+  table.edit input:focus, table.edit select:focus { border-color: var(--line-strong); background: var(--input); }
+  table.edit tr.off td { opacity: .55; }
+  table.edit .num { width: 80px; }
+  table.edit .chk { width: 60px; text-align: center; }
+  .tablewrap { max-height: 60vh; overflow: auto; border: 1px solid var(--line); border-radius: var(--r); }
+  .rowbtns { display: flex; gap: 8px; margin-top: 10px; align-items: center; }
+
+  /* Sign in */
+
+  .overlay { position: fixed; inset: 0; background: rgba(14, 18, 24, .5); display: grid; place-items: center; padding: 16px; z-index: 20; }
+  .dialog { width: 100%; max-width: 420px; background: var(--card); border-radius: var(--r); padding: 20px; box-shadow: 0 10px 40px rgba(0,0,0,.3); }
+  .dialog h3 { margin: 0 0 6px; font-size: 19px; }
+  .dialog p { margin: 0 0 12px; color: var(--muted); }
+  .dialog .f { margin-bottom: 10px; }
+  .dialog .btns { display: flex; gap: 8px; justify-content: flex-end; margin-top: 8px; }
+  .toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); max-width: min(560px, calc(100% - 24px)); padding: 12px 16px; border-radius: var(--r); background: var(--danger); color: var(--danger-ink); z-index: 30; box-shadow: 0 4px 20px rgba(0,0,0,.2); }
+  .toast.good { background: var(--ok); color: #fff; }
+  .loading { padding: 50px; text-align: center; color: var(--muted); }
+
+  @media (max-width: 1280px) {
+    .cols { grid-template-columns: 1fr; }
+    .receipt iframe { height: 560px; }
+  }
+  @media (max-width: 900px) {
+    .split { display: block; height: auto; }
+    .list { border-right: 0; }
+    .detail { position: fixed; inset: 0; z-index: 10; background: var(--bg); padding-top: calc(12px + env(safe-area-inset-top)); }
+    .detail.closed { display: none; }
+    .back { display: inline-block; }
+    .cols { grid-template-columns: 1fr; }
+    .receipt iframe { height: 70vh; }
+    .grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+  <header class="top" id="top">
+    <div class="brand"><b>Purchase Requests</b><span>Business Office</span></div>
+    <nav class="tabs" id="tabs" role="tablist" hidden>
+      <button type="button" class="tab" role="tab" aria-selected="true" data-view="requests">Requests</button>
+      <button type="button" class="tab" role="tab" aria-selected="false" data-view="settings">Settings</button>
+    </nav>
+    <div class="who" id="who" hidden><span id="whoName"></span> &middot; <a id="signOut" href="/cdn-cgi/access/logout">Sign Out</a></div>
+  </header>
+  <div class="banner" id="banner" hidden></div>
+
+  <div class="loading" id="loading">Loading&hellip;</div>
+
+  <div class="banner" id="signIn" hidden><b>Your sign-in has run out.</b> <a href="/office/" target="_blank" rel="noopener">Sign In Again</a> in a new tab, then come back here and save again. What you changed is still on this page.</div>
+
+  <section id="requestsView" hidden>
+    <div class="toolbar">
+      <input type="search" id="q" placeholder="Search: name, vendor, ID, account, check #" aria-label="Search requests">
+      <div class="chips" id="statusChips"></div>
+      <select id="orgFilter" aria-label="Organization"><option value="">All organizations</option><option value="GBC">GBC</option><option value="ICA">ICA</option><option value="FRH">FRH</option></select>
+      <select id="cardFilter" aria-label="Card"></select>
+      <select id="fyFilter" aria-label="Fiscal year"></select>
+      <span class="spacer"></span>
+      <button type="button" class="btn" id="exportCsv">Export CSV</button>
+      <button type="button" class="btn" id="refresh">Refresh</button>
+    </div>
+    <div class="split" id="split">
+      <div class="list" id="list"></div>
+      <div class="detail closed" id="detail"><p class="none">Pick a request on the left.</p></div>
+    </div>
+  </section>
+
+  <section id="settingsView" hidden>
+    <div class="settings">
+      <div class="panel">
+        <h2>Accounts</h2>
+        <p class="help">The accounts staff can pick for each organization. Uncheck <b>Active</b> to hide one from staff; past requests keep it, and this page can still use it. The QuickBooks name is what to match when entering the bill.</p>
+        <div class="orgtabs" id="acctOrgs"></div>
+        <div class="tablewrap"><table class="edit" id="acctTable"></table></div>
+        <div class="rowbtns"><button type="button" class="btn" id="addAcct">Add Account</button><span class="spacer"></span>
+          <button type="button" class="btn primary" id="saveAccts" disabled>Save Accounts</button></div>
+      </div>
+      <div class="panel">
+        <h2>Cardholders</h2>
+        <p class="help">The names staff pick for a credit card purchase. Staff can also type a name that isn&rsquo;t listed.</p>
+        <div class="tablewrap"><table class="edit" id="cardTable"></table></div>
+        <div class="rowbtns"><button type="button" class="btn" id="addCard">Add Cardholder</button><span class="spacer"></span>
+          <button type="button" class="btn primary" id="saveCards" disabled>Save Cardholders</button></div>
+      </div>
+      <div class="panel">
+        <h2>Who Gets Approved Requests</h2>
+        <p class="help">Each of these addresses is emailed every request once the approver approves it (with the PDF to print) or denies it (with the reason), with a link to it here. To change the approver, ask David Luttrull.</p>
+        <div class="tablewrap"><table class="edit" id="mailTable"></table></div>
+        <div class="rowbtns"><button type="button" class="btn" id="addMail">Add Email</button><span class="spacer"></span>
+          <button type="button" class="btn primary" id="saveMail" disabled>Save Emails</button></div>
+      </div>
+    </div>
+  </section>
+
+  <div class="overlay" id="dialog" hidden>
+    <form class="dialog" id="dialogForm" role="dialog" aria-modal="true" aria-labelledby="dialogTitle">
+      <h3 id="dialogTitle"></h3>
+      <p id="dialogBody"></p>
+      <div id="dialogFields"></div>
+      <div class="btns"><button type="button" class="btn" id="dialogCancel">Cancel</button><button type="submit" class="btn primary" id="dialogOk">OK</button></div>
+    </form>
+  </div>
+  <div class="toast" id="toast" role="alert" hidden></div>
+  <input type="file" id="attachInput" accept="image/*,application/pdf" multiple hidden>
+
+<script src="../receipt.js"></script>
+<script>
+  // The Worker's office address, on this same site. Cloudflare Access asks for
+  // a sign-in before this page or that address can be reached.
+  const API_URL = '/api/office';
+  const myName = () => (DATA && DATA.user && DATA.user.name) || '';
+  const ORG_NAMES = { GBC: 'Grace Baptist Church', ICA: 'Indiana Christian Academy', FRH: 'Fire Rescue House' };
+  const ORG_LOGOS = { GBC: '../brand/gbc-logo.svg', ICA: '../brand/ica-logo.png', FRH: '../brand/frh-logo.svg' };
+  // The bar across the top of the printed cover sheet, the same colors as the emails.
+  const ORG_COLORS = { GBC: '#3D6B2B', ICA: '#1F4E8C', FRH: '#B81D24' };
+  const TYPES = ['Reimbursement', 'Credit card', 'Invoice'];
+  const SECTIONS = ['Expense accounts', 'Designated funds'];
+  const NOT_SURE = '?';
+  const STATUS_CHIPS = [
+    ['open', 'Open'], ['New', 'New'], ['Approved', 'Approved'], ['Denied', 'Denied'], ['Paid', 'Paid'], ['Void', 'Void'], ['all', 'All'],
+  ];
+
+  const $ = (sel) => document.querySelector(sel);
+  const $$ = (sel) => Array.from(document.querySelectorAll(sel));
+  let DATA = null;
+  const filter = { status: 'open', org: '', card: '', fy: '', q: '' };
+  let current = null;   // the open request as the sheet has it
+  let fileShown = 0;
+
+  function esc(s) {
+    return String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+  function store(fn) {
+    try { return fn(window.localStorage); } catch (e) { return null; }
+  }
+  function parseMoney(v) {
+    const s = String(v === null || v === undefined ? '' : v).replace(/[$,\s]/g, '');
+    if (!/^\d*\.?\d{0,2}$/.test(s) || s === '' || s === '.') return NaN;
+    return Math.round(Number(s) * 100) / 100;
+  }
+  function dollars(n) {
+    return '$' + (isFinite(n) ? Number(n) : 0).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  }
+  function today() {
+    const d = new Date();
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+  function shortDate(v) {
+    if (!v) return '';
+    const [y, m, d] = v.slice(0, 10).split('-').map(Number);
+    return new Date(y, m - 1, d).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+  }
+  function stamp(v) {
+    if (!v) return '';
+    const d = new Date(v);
+    return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) + ' ' + d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+  }
+  /** "2026-11-02" -> "2026-27": July starts a fiscal year. */
+  function fiscalYear(v) {
+    if (!v) return '';
+    const y = Number(v.slice(0, 4));
+    const start = Number(v.slice(5, 7)) >= 7 ? y : y - 1;
+    return start + '-' + String(start + 1).slice(2);
+  }
+  function fileId(url) {
+    const m = /\/d\/([-\w]{25,})/.exec(url) || /[?&]id=([-\w]{25,})/.exec(url);
+    return m ? m[1] : '';
+  }
+  /** "6230 Art", or "GBC 5210 Youth" for an account from another organization than the request's, org. */
+  function accountLabel(l, org) {
+    if (l.qb === NOT_SURE) return 'Account needed';
+    return (l.org && l.org !== org ? l.org + ' ' : '') + (l.number ? l.number + ' ' : '') + l.name;
+  }
+  /** True when a credit card purchase went on another organization's card. */
+  function otherCard(r) { return r.type === 'Credit card' && !!ORG_NAMES[r.cardOrg] && r.cardOrg !== r.org; }
+  function flags(r) {
+    const f = [];
+    if (otherCard(r)) f.push('Paid with ' + r.cardOrg + ' card');
+    // The approval page asks for the office email after saving; one that never went shows here.
+    if (/Office: (pending|sending)/.test(r.emailed || '')) f.push('Office email not sent');
+    const closed = r.status === 'Denied' || r.status === 'Void';
+    if (!closed && (r.lines || []).some((l) => l.qb === NOT_SURE)) f.push('Account needed');
+    if (r.receipt === 'To follow') f.push('Invoice to follow');
+    return f;
+  }
+
+  // ---- Messages -----------------------------------------------------------------
+
+  let toastTimer;
+  function toast(msg, good) {
+    const t = $('#toast');
+    t.textContent = msg;
+    t.classList.toggle('good', !!good);
+    t.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { t.hidden = true; }, good ? 3000 : 7000);
+  }
+
+  /** opts: {title, body, ok, cancel, fields: [{id, label, type, value}]}. Resolves to the field values, or null. */
+  function dialog(opts) {
+    return new Promise((resolve) => {
+      $('#dialogTitle').textContent = opts.title;
+      $('#dialogBody').innerHTML = opts.body || '';
+      $('#dialogBody').hidden = !opts.body;
+      $('#dialogFields').innerHTML = (opts.fields || []).map((f) =>
+        '<label class="f">' + esc(f.label) + (f.type === 'textarea'
+          ? '<textarea id="df-' + f.id + '" rows="4" maxlength="2000">' + esc(f.value || '') + '</textarea>'
+          : '<input id="df-' + f.id + '" type="' + (f.type || 'text') + '" value="' + esc(f.value || '') + '">') + '</label>').join('');
+      $('#dialogOk').textContent = opts.ok || 'OK';
+      $('#dialogCancel').textContent = opts.cancel || 'Cancel';
+      $('#dialog').hidden = false;
+      const first = $('#dialogFields input, #dialogFields textarea');
+      (first || $('#dialogOk')).focus();
+      const finish = (ok) => {
+        $('#dialog').hidden = true;
+        $('#dialogForm').onsubmit = $('#dialogCancel').onclick = null;
+        if (!ok) return resolve(null);
+        const values = {};
+        (opts.fields || []).forEach((f) => { values[f.id] = $('#df-' + f.id).value.trim(); });
+        resolve(values);
+      };
+      $('#dialogForm').onsubmit = (e) => { e.preventDefault(); finish(true); };
+      $('#dialogCancel').onclick = () => finish(false);
+    });
+  }
+
+  // ---- Talking to the server ------------------------------------------------------
+
+  async function api(body) {
+    let res;
+    try {
+      // When the sign-in has run out, Cloudflare answers with a redirect to
+      // its sign-in page instead of the Worker's answer.
+      const r = await fetch(API_URL, { method: 'POST', body: JSON.stringify(body), redirect: 'manual' });
+      res = r.type === 'opaqueredirect' || r.status === 401 || r.status === 403 ? { status: 'signin' } : await r.json();
+    } catch (e) {
+      throw new Error('Couldn\u2019t reach the purchase request system. Check the connection and try again.');
+    }
+    $('#signIn').hidden = res.status !== 'signin';
+    if (res.status === 'signin') throw new Error('Your sign-in has run out. Sign in again, then try again.');
+    if (res.status === 'error') throw new Error(res.message);
+    return res;
+  }
+  function fail(err) { if (err.message !== 'silent') toast(err.message); }
+
+  async function load() {
+    const res = await api({ action: 'officeLoad' });
+    DATA = res;
+    // Changes still on their way to the sheet stay on the page.
+    Object.keys(queues).forEach((id) => { if (queues[id].n) replaceRequest(queues[id].local); });
+    $('#banner').hidden = !DATA.testMode && DATA.folderSet && !DATA.googleError;
+    $('#banner').innerHTML = [
+      DATA.googleError ? '<b>Google isn&rsquo;t connected:</b> emails and receipts can&rsquo;t be sent or saved until it&rsquo;s reconnected. Tell David Luttrull. ' + esc(DATA.googleError) : '',
+      DATA.testMode ? '<b>Test mode:</b> every email goes to ' + esc(DATA.testMode) + '. David Luttrull turns it off to go live.' : '',
+      DATA.folderSet ? '' : '<b>No receipt folder:</b> the Purchase Orders folder isn&rsquo;t set, so staff can&rsquo;t send receipts. Tell David Luttrull.',
+    ].filter(Boolean).join('<br>');
+    $('#whoName').textContent = myName();
+    fillFiscalYears();
+    fillCards();
+    renderList();
+    if (current) {
+      const fresh = DATA.requests.find((r) => r.id === current.id);
+      if (fresh && fresh.version !== current.version && !dirty()) openRequest(fresh.id);
+    }
+    if (!$('#settingsView').hidden) renderSettings();
+  }
+
+  // ---- List ---------------------------------------------------------------------
+
+  function fillFiscalYears() {
+    const years = Array.from(new Set(DATA.requests.map((r) => fiscalYear(r.date)).filter(Boolean))).sort().reverse();
+    const now = fiscalYear(today());
+    if (years.indexOf(now) === -1) years.unshift(now);
+    const sel = $('#fyFilter');
+    const keep = sel.value;
+    sel.innerHTML = '<option value="">All years</option>' + years.map((y) => '<option value="' + y + '">FY ' + y + '</option>').join('');
+    sel.value = keep || '';
+    filter.fy = sel.value;
+  }
+
+  /**
+   * Every card, grouped by whose card it is: the Cardholders list plus any
+   * other name on a request (a retired card, or "Someone else"). The
+   * organization picked in the filter comes first, since its staff can use
+   * another organization's card.
+   */
+  function fillCards() {
+    const names = {};
+    const add = (org, name) => {
+      if (!org || !name) return;
+      const key = org + '|' + name.toLowerCase();
+      if (!names[key]) names[key] = { org: org, name: name };
+    };
+    DATA.cardholders.forEach((c) => add(c.org, c.name));
+    DATA.requests.forEach((r) => { if (r.type === 'Credit card') add(r.cardOrg || r.org, String(r.cardholder || '').trim()); });
+    const orgs = Object.keys(ORG_NAMES);
+    if (filter.org) orgs.sort((a, b) => (b === filter.org) - (a === filter.org));
+    const sel = $('#cardFilter');
+    sel.innerHTML = '<option value="">All cards</option>' + orgs.map((org) => {
+      const list = Object.keys(names).filter((k) => names[k].org === org).sort((a, b) => names[a].name.localeCompare(names[b].name));
+      return list.length ? '<optgroup label="' + org + ' cards">' + list.map((k) =>
+        '<option value="' + esc(k) + '">' + esc(names[k].name) + '</option>').join('') + '</optgroup>' : '';
+    }).join('');
+    sel.value = names[filter.card] ? filter.card : '';
+    filter.card = sel.value;
+  }
+
+  function matches(r, status) {
+    if (status === 'open' && r.status !== 'New' && r.status !== 'Approved') return false;
+    if (status !== 'open' && status !== 'all' && r.status !== status) return false;
+    if (filter.org && r.org !== filter.org) return false;
+    if (filter.card && (r.type !== 'Credit card' ||
+      (r.cardOrg || r.org) + '|' + String(r.cardholder || '').trim().toLowerCase() !== filter.card)) return false;
+    if (filter.fy && fiscalYear(r.date) !== filter.fy) return false;
+    if (filter.q) {
+      const hay = [r.id, r.org, r.type, r.payTo, r.requestedBy, r.email, r.description, r.accounts, r.cardholder, r.cardOrg, r.checkNo,
+        r.notes, r.approverNotes, dollars(r.amount), String(r.amount), flags(r).join(' '), r.inQb ? 'in qb quickbooks' : 'not in qb'].join(' ').toLowerCase();
+      if (!filter.q.toLowerCase().split(/\s+/).every((w) => hay.indexOf(w) !== -1)) return false;
+    }
+    return true;
+  }
+
+  function visible() { return DATA.requests.filter((r) => matches(r, filter.status)); }
+
+  function renderList() {
+    $('#statusChips').innerHTML = STATUS_CHIPS.map(([k, label]) => {
+      const n = DATA.requests.filter((r) => matches(r, k)).length;
+      return '<button type="button" class="chip" data-status="' + k + '" aria-pressed="' + (filter.status === k) + '">' + label + '<span class="n">' + n + '</span></button>';
+    }).join('');
+    const rows = visible();
+    const total = rows.filter((r) => r.status !== 'Void').reduce((n, r) => n + Math.round(r.amount * 100), 0) / 100;
+    $('#list').innerHTML = (rows.length ? '<div class="sum">' + rows.length + (rows.length === 1 ? ' request' : ' requests') + ' &middot; ' + dollars(total) + '</div>' : '') +
+      (rows.length ? rows.map((r) =>
+        '<div class="row"><button type="button" class="item" data-id="' + esc(r.id) + '" aria-current="' + (current && current.id === r.id) + '">' +
+        '<span class="bar org-' + esc(r.org) + '"></span>' +
+        '<span class="l1"><b>' + esc(r.id) + '</b><span class="badge org-' + esc(r.org) + '">' + esc(r.org) + '</span>' +
+        '<span class="badge st-' + esc(r.status) + '">' + esc(r.status) + '</span>' +
+        flags(r).map((f) => '<span class="badge flag">' + esc(f) + '</span>').join('') + '</span>' +
+        (qbShown(r) ? '<span class="qbspace"></span>' : '') + '<span class="amt">' + dollars(r.amount) + '</span>' +
+        '<span class="l2">' + esc(r.payTo) + '</span>' +
+        '<span class="l3">' + esc(r.requestedBy) + ' &middot; ' + esc(shortDate(r.date)) + ' &middot; ' + esc(r.type) + '</span></button>' +
+        qbButton(r) + '</div>').join('')
+        : '<p class="empty">No requests match.</p>');
+  }
+
+  /** No button on a denied or voided request, unless it was already entered. */
+  function qbShown(r) { return !!r.inQb || (r.status !== 'Denied' && r.status !== 'Void'); }
+
+  function qbButton(r) {
+    if (!qbShown(r)) return '';
+    const on = !!r.inQb;
+    return '<button type="button" class="qb" data-qb="' + esc(r.id) + '" aria-pressed="' + on + '"' + (qbBusy[r.id] ? ' disabled' : '') +
+      ' title="' + (on ? 'Entered in QuickBooks: ' + esc(r.inQb) + '. Click to mark it not entered.' : 'Click once it\u2019s entered in QuickBooks.') + '">' +
+      (on ? '\u2713 In QB' : 'Not in QB') + '</button>';
+  }
+
+  const qbBusy = {};
+
+  /** Marks a request in or out of QuickBooks right from the list. The list changes at once and the sheet catches up. */
+  async function toggleQb(id) {
+    const r = DATA.requests.find((x) => x.id === id);
+    if (!r || qbBusy[id]) return;
+    const was = r.inQb || '';
+    const set = (v) => {
+      r.inQb = v;
+      if (current && current.id === id) { current.inQb = v; if ($('#d-meta')) $('#d-meta').innerHTML = metaHtml(current); }
+    };
+    const d = new Date();
+    set(was ? '' : (myName() || 'Office') + ', ' + (d.getMonth() + 1) + '/' + d.getDate() + '/' + d.getFullYear());
+    qbBusy[id] = true;
+    saving++;
+    renderList();
+    try {
+      const res = await api({ action: 'officeQb', id: id, inQb: !was });
+      set(res.inQb || '');
+    } catch (err) {
+      set(was);
+      if (err.message !== 'silent') toast('Couldn\u2019t mark ' + id + ': ' + err.message);
+    } finally {
+      delete qbBusy[id];
+      saving--;
+      renderList();
+    }
+  }
+
+  // ---- One request ------------------------------------------------------------------
+
+  function accountsFor(org) { return DATA.accounts.filter((a) => a.org === org); }
+
+  function accountOptions(org, selected) {
+    const list = accountsFor(org);
+    let html = '<option value="">Pick an account</option><option value="?"' + (selected === NOT_SURE ? ' selected' : '') + '>Account needed (staff weren\u2019t sure)</option>';
+    const known = list.some((a) => a.qb === selected);
+    SECTIONS.forEach((section) => {
+      const inSection = list.filter((a) => a.section === section);
+      if (!inSection.length) return;
+      html += '<optgroup label="' + esc(section) + '">' + inSection.map((a) =>
+        '<option value="' + esc(a.qb) + '"' + (a.qb === selected ? ' selected' : '') + '>' + esc((a.number ? a.number + ' ' : '') + a.name +
+          (a.active ? '' : ' (inactive)') + ' \u2014 ' + a.group.replace(/^\d+\s*/, '')) + '</option>').join('') + '</optgroup>';
+    });
+    // An account that has since been removed from the list stays visible on old requests.
+    if (selected && selected !== NOT_SURE && !known) html += '<option value="' + esc(selected) + '" selected>' + esc(selected) + ' (not on the list)</option>';
+    return html;
+  }
+
+  function openRequest(id) {
+    const r = DATA.requests.find((x) => x.id === id);
+    if (!r) { toast('Request ' + id + ' isn\u2019t in the list. It may have been entered after this page loaded: click Refresh.'); return; }
+    current = JSON.parse(JSON.stringify(r));
+    fileShown = 0;
+    if (location.hash !== '#' + id) history.replaceState(null, '', '#' + id);
+    renderDetail();
+    if (stash[id]) {
+      const edits = stash[id];
+      delete stash[id];
+      restore(edits, edits.lines.map((l) => ({ qb: l.qb, amount: Number(l.amount).toFixed(2) })));
+      toast('Your changes to ' + id + ' didn\u2019t save. They\u2019re back on the page to fix and save again.');
+    }
+    if (String(r.files || '').trim()) { fetchReceipt(r); Receipt.warmPrint(); }
+    $$('.item').forEach((b) => b.setAttribute('aria-current', String(b.dataset.id === id)));
+    $('#detail').classList.remove('closed');
+    $('#detail').scrollTop = 0;
+  }
+
+  function closeRequest() {
+    current = null;
+    history.replaceState(null, '', location.pathname);
+    $('#detail').classList.add('closed');
+    $('#detail').innerHTML = '<p class="none">Pick a request on the left.</p>';
+    $$('.item').forEach((b) => b.setAttribute('aria-current', 'false'));
+  }
+
+  function renderDetail() {
+    const r = current;
+    const files = String(r.files || '').split('\n').filter(Boolean);
+    const actions = [];
+    if (r.status === 'New') actions.push('<button type="button" class="btn primary" data-act="approve">Approve</button>',
+      '<button type="button" class="btn" data-act="deny">Deny</button>');
+    if (r.status === 'New' || r.status === 'Approved') actions.push('<button type="button" class="btn' + (r.status === 'Approved' ? ' primary' : '') + '" data-act="paid">Mark Paid</button>');
+    if (r.status !== 'New') actions.push('<button type="button" class="btn" data-act="reopen">Back to New</button>');
+    if (r.status !== 'Void') actions.push('<button type="button" class="btn danger" data-act="void">Void</button>');
+    actions.push('<button type="button" class="btn" data-act="print">Print</button>');
+
+    $('#detail').innerHTML =
+      '<div class="d-head"><button type="button" class="btn back" data-act="close">&larr; List</button>' +
+      '<h2>' + esc(r.id) + '</h2><span class="badge org-' + esc(r.org) + '">' + esc(r.org) + '</span>' +
+      '<span class="badge st-' + esc(r.status) + '">' + esc(r.status) + '</span>' +
+      flags(r).map((f) => '<span class="badge flag">' + esc(f) + '</span>').join('') +
+      '<div class="actions">' + actions.join('') + '</div></div>' +
+      '<p class="meta" id="d-meta">' + metaHtml(r) + '</p>' +
+      '<div class="cols">' +
+      '<div class="panel receipt"><h3>Receipt</h3>' +
+      (files.length ? '<div class="files">' + files.map((u, i) =>
+        '<a href="#" data-file="' + i + '" aria-current="' + (i === fileShown) + '">' + (files.length > 1 ? 'File ' + (i + 1) : 'Receipt') + '</a>').join('') +
+        '<a href="' + esc(files[fileShown]) + '" target="_blank" rel="noopener">Open in Drive &#8599;</a></div>' +
+        '<iframe src="https://drive.google.com/file/d/' + esc(fileId(files[fileShown])) + '/preview" title="Receipt" allow="autoplay"></iframe>'
+        : '<div class="nofile">' + (r.receipt === 'To follow' ? 'The invoice is to follow.' : 'No receipt attached.') + '</div>') +
+      '<div class="rowbtns"><button type="button" class="btn" data-act="attach">' + (files.length ? 'Add Another File' : 'Attach Receipt or Invoice') + '</button></div>' +
+      '<p class="meta" style="margin:8px 0 0">The preview needs this browser signed in to a Google account that can open the Business Office drive.</p></div>' +
+      '<div><div class="panel"><h3>Request</h3><div class="grid">' +
+      '<label class="f">Organization<select id="d-org">' + Object.keys(ORG_NAMES).map((k) => '<option value="' + k + '"' + (r.org === k ? ' selected' : '') + '>' + k + ': ' + ORG_NAMES[k] + '</option>').join('') + '</select></label>' +
+      '<label class="f">Type<select id="d-type">' + TYPES.map((t) => '<option' + (r.type === t ? ' selected' : '') + '>' + t + '</option>').join('') + '</select></label>' +
+      '<label class="f"><span id="d-dateLabel">Date</span><input type="date" id="d-date" value="' + esc(r.date) + '"></label>' +
+      '<label class="f" id="d-cardWrap">Cardholder<input id="d-cardholder" list="d-cards" value="' + esc(r.cardholder) + '"><datalist id="d-cards"></datalist></label>' +
+      '<label class="f" id="d-cardOrgWrap">Whose card<select id="d-cardOrg">' + Object.keys(ORG_NAMES).map((k) => '<option value="' + k + '"' +
+        ((r.cardOrg || r.org) === k ? ' selected' : '') + '>' + k + ' card</option>').join('') + '</select></label>' +
+      '<label class="f" id="d-payeeWrap">Payee<select id="d-payeeType"><option' + (r.payeeType === 'Vendor' ? ' selected' : '') + '>Vendor</option><option' + (r.payeeType === 'Individual' ? ' selected' : '') + '>Individual</option></select></label>' +
+      '<label class="f"><span id="d-payLabel">Pay to</span><input id="d-payTo" value="' + esc(r.payTo) + '"></label>' +
+      '<label class="f wide">Description<textarea id="d-description">' + esc(r.description) + '</textarea></label>' +
+      '<label class="f">Amount<input id="d-amount" inputmode="decimal" value="' + esc(Number(r.amount).toFixed(2)) + '"></label>' +
+      '<div class="f wide">Accounts<div class="lines" id="d-lines"></div><div style="display:flex;gap:12px;align-items:center">' +
+      '<button type="button" class="linkbtn" data-act="addline">Split / Add an Account</button><span class="lsum" id="d-lsum"></span></div></div>' +
+      '<label class="f">Requested by<input id="d-requestedBy" value="' + esc(r.requestedBy) + '"></label>' +
+      '<label class="f">Email<input id="d-email" type="email" value="' + esc(r.email) + '"></label>' +
+      '</div></div>' +
+      '<div class="panel"><h3>Business Office</h3><div class="grid">' +
+      '<label class="f">Status<select id="d-status">' + ['New', 'Approved', 'Denied', 'Paid', 'Void'].map((s) => '<option' + (r.status === s ? ' selected' : '') + '>' + s + '</option>').join('') + '</select></label>' +
+      '<label class="f">' + (r.status === 'Denied' ? 'Denied by' : 'Approved by') + '<input value="' + esc(r.approvedBy ? r.approvedBy + ', ' + shortDate(r.approvedOn) : '') + '" disabled></label>' +
+      (r.approverNotes ? '<label class="f wide">' + (r.status === 'Denied' ? 'Reason denied' : 'Approver\u2019s note') + '<textarea disabled>' + esc(r.approverNotes) + '</textarea></label>' : '') +
+      '<label class="f">Date issued<input type="date" id="d-issued" value="' + esc(r.issued || '') + '"></label>' +
+      '<label class="f">Check #<input id="d-checkNo" value="' + esc(r.checkNo) + '"></label>' +
+      '<label class="f wide">Office notes<textarea id="d-notes" placeholder="Only the business office sees these.">' + esc(r.notes) + '</textarea></label>' +
+      '</div>' +
+      '<div class="savebar"><button type="button" class="btn primary" data-act="save" id="d-save" disabled>Save Changes</button>' +
+      '<button type="button" class="btn" data-act="undo" id="d-undo" disabled>Undo Changes</button><span class="note" id="d-note"></span></div></div></div></div>';
+
+    draftLines = (r.lines.length ? r.lines : [{ qb: '', amount: r.amount }]).map((l) => ({ org: l.org || r.org, qb: l.qb, amount: Number(l.amount).toFixed(2) }));
+    $('#d-org').dataset.was = r.org;
+    renderLinesEditor();
+    updateTypeFields();
+    snapshot = JSON.stringify(collect());
+    updateDirty();
+  }
+
+  function metaHtml(r) {
+    const meta = ['Sent ' + stamp(r.submitted) + ' by ' + esc(r.requestedBy)];
+    if (r.status === 'New' && DATA.approver) meta.push('Waiting for ' + esc(DATA.approver) + '\u2019s approval');
+    if (r.approvedBy) meta.push((r.status === 'Denied' ? 'Denied by ' : 'Approved by ') + esc(r.approvedBy) + ' on ' + shortDate(r.approvedOn));
+    if (r.status === 'Paid') meta.push('Paid ' + shortDate(r.issued) + (r.checkNo ? ', check #' + esc(r.checkNo) : ''));
+    if (qbShown(r)) meta.push(r.inQb ? 'In QuickBooks (' + esc(r.inQb) + ')' : 'Not in QuickBooks yet');
+    if (r.changedBy) meta.push('Last changed by ' + esc(r.changedBy) + ' ' + stamp(r.changedAt));
+    return meta.join(' &middot; ');
+  }
+
+  let draftLines = [];
+  let snapshot = '';
+
+  function renderLinesEditor() {
+    const org = $('#d-org').value;
+    const many = draftLines.length > 1;
+    // A split can take accounts from more than one organization.
+    $('#d-lines').innerHTML = draftLines.map((l, i) =>
+      '<div class="lrow">' + (many || l.org !== org ? '<select class="org" data-lorg="' + i + '" aria-label="Organization for account ' + (i + 1) + '">' +
+        Object.keys(ORG_NAMES).map((k) => '<option' + (l.org === k ? ' selected' : '') + '>' + k + '</option>').join('') + '</select>' : '') +
+      '<select data-line="' + i + '" aria-label="Account ' + (i + 1) + '">' + accountOptions(l.org, l.qb) + '</select>' +
+      (many ? '<input data-lamt="' + i + '" inputmode="decimal" value="' + esc(l.amount) + '" aria-label="Amount ' + (i + 1) + '">' +
+        '<button type="button" class="x" data-rmline="' + i + '" aria-label="Remove account ' + (i + 1) + '">&times;</button>' : '') + '</div>').join('');
+    updateLineSum();
+  }
+
+  function updateLineSum() {
+    const el = $('#d-lsum');
+    if (draftLines.length < 2) { el.textContent = ''; return; }
+    const total = Math.round(parseMoney($('#d-amount').value) * 100);
+    const used = draftLines.reduce((n, l) => n + (Math.round(parseMoney(l.amount) * 100) || 0), 0);
+    el.textContent = used === total ? 'Adds up to the total' : (total > used ? dollars((total - used) / 100) + ' left to assign' : dollars((used - total) / 100) + ' over the total');
+    el.className = 'lsum' + (used === total ? '' : ' off');
+  }
+
+  function updateTypeFields() {
+    const type = $('#d-type').value;
+    $('#d-cardWrap').hidden = $('#d-cardOrgWrap').hidden = type !== 'Credit card';
+    $('#d-payeeWrap').hidden = type !== 'Invoice';
+    $('#d-dateLabel').textContent = type === 'Invoice' ? 'Invoice date' : 'Date of purchase';
+    $('#d-payLabel').textContent = type === 'Reimbursement' ? 'Reimburse (person)' : type === 'Credit card' ? 'Store or vendor' : 'Make check out to';
+    const org = $('#d-org').value;
+    $('#d-cards').innerHTML = DATA.cardholders.filter((c) => c.org === $('#d-cardOrg').value && c.active).map((c) => '<option value="' + esc(c.name) + '">').join('');
+  }
+
+  function collect() {
+    const amount = parseMoney($('#d-amount').value);
+    return {
+      form: {
+        org: $('#d-org').value,
+        type: $('#d-type').value,
+        date: $('#d-date').value,
+        cardholder: $('#d-cardholder').value.trim(),
+        cardOrg: $('#d-cardOrg').value,
+        payeeType: $('#d-payeeType').value,
+        payTo: $('#d-payTo').value.trim(),
+        description: $('#d-description').value.trim(),
+        amount: amount,
+        requestedBy: $('#d-requestedBy').value.trim(),
+        email: $('#d-email').value.trim(),
+        status: $('#d-status').value,
+        issued: $('#d-issued').value,
+        checkNo: $('#d-checkNo').value.trim(),
+        notes: $('#d-notes').value.trim(),
+      },
+      lines: draftLines.length > 1
+        ? draftLines.map((l) => ({ org: l.org, qb: l.qb, amount: parseMoney(l.amount) }))
+        : [{ org: draftLines[0].org, qb: draftLines[0].qb, amount: amount }],
+    };
+  }
+
+  function dirty() { return !!current && !!$('#d-save') && JSON.stringify(collect()) !== snapshot; }
+  function updateDirty() {
+    const d = dirty();
+    $('#d-save').disabled = !d;
+    $('#d-undo').disabled = !d;
+    // "Saved" shows for a few seconds after a save, while the sheet catches up behind it.
+    const saved = justSaved.id === current.id && Date.now() - justSaved.at < 3000;
+    $('#d-note').textContent = d ? 'Unsaved changes' : saved ? '\u2713 Saved' : '';
+  }
+  let justSaved = { id: '', at: 0 };
+
+  // Saving runs in the background. The page shows the change at once, and the
+  // sheet catches up in the few seconds the script takes. Saves to the same
+  // request go one at a time, each sending the version the one before it got
+  // back. If one fails, the ones after it are dropped, the request goes back
+  // to what the sheet has, and the changes are put back on the page to fix.
+  const queues = {};   // id -> {tail, n, version, sheet: the sheet's copy, local: what the page shows, body, dead}
+  const stash = {};    // id -> changes from a failed save, put back when the request is opened
+  let saving = 0;
+
+  function save(overrides, okMsg) {
+    const body = collect();
+    Object.assign(body.form, overrides || {});
+    if (JSON.stringify(body) === snapshot) return toast('Nothing to save.', true);
+    const problem = checkEdits(body);
+    if (problem) return toast(problem);
+    const id = current.id;
+    const q = queues[id] || (queues[id] = { tail: Promise.resolve(), n: 0 });
+    if (!q.n) {
+      const sheet = DATA.requests.find((r) => r.id === id);
+      Object.assign(q, { version: sheet.version, sheet: sheet, dead: false });
+    }
+    q.n++;
+    saving++;
+    q.local = applyEdits(current, body);
+    q.body = body;
+    replaceRequest(q.local);
+    const top = $('#detail').scrollTop;
+    current = JSON.parse(JSON.stringify(q.local));
+    justSaved = { id: id, at: Date.now() };
+    setTimeout(() => { if (current && current.id === id && $('#d-save')) updateDirty(); }, 3100);
+    renderDetail();
+    $('#detail').scrollTop = top;
+    renderList();
+    toast(okMsg || 'Saved.', true);
+    q.tail = q.tail.then(() => sendSave(id, q, body));
+  }
+
+  async function sendSave(id, q, body) {
+    try {
+      if (q.dead) return;
+      const res = await api({ action: 'officeSave', id: id, version: q.version, form: body.form, lines: body.lines });
+      q.version = res.request.version;
+      q.sheet = res.request;
+      if (res.status === 'conflict') {
+        q.dead = true;
+        showSheetCopy(id, res.request);
+        toast('Someone else changed ' + id + ' while you were looking at it. It now shows their changes; make yours again.');
+      } else if (q.n === 1) {
+        showSheetCopy(id, res.request);
+      }
+    } catch (err) {
+      if (!q.dead) {
+        q.dead = true;
+        const here = current && current.id === id;
+        showSheetCopy(id, q.sheet, q.body);
+        if (err.message !== 'silent') {
+          toast('Couldn\u2019t save ' + id + ': ' + err.message + (here ? ' Your changes are back on the page to fix and save again.' : ' Open it to fix your changes and save again.'));
+        }
+      }
+    } finally {
+      q.n--;
+      saving--;
+      if (current && current.id === id && $('#d-save')) updateDirty();
+    }
+  }
+
+  /**
+   * Shows the sheet's copy of a request once its saves are done, keeping
+   * anything typed since. edits puts a failed save's changes back on the page.
+   */
+  function showSheetCopy(id, r, edits) {
+    replaceRequest(r);
+    renderList();
+    if (!current || current.id !== id) {
+      if (edits) stash[id] = edits;
+      return;
+    }
+    const typed = edits || (dirty() ? collect() : null);
+    const lines = edits ? edits.lines.map((l) => ({ org: l.org, qb: l.qb, amount: Number(l.amount).toFixed(2) })) : draftLines;
+    if (!typed && viewKey(current) === viewKey(r)) {
+      // Nothing on the page changes: skip redrawing, which would reload the receipt preview.
+      current = JSON.parse(JSON.stringify(r));
+      $('#d-meta').innerHTML = metaHtml(r);
+      return;
+    }
+    const top = $('#detail').scrollTop;
+    current = JSON.parse(JSON.stringify(r));
+    renderDetail();
+    if (typed) restore(typed, lines);
+    $('#detail').scrollTop = top;
+  }
+
+  /** What the page shows for a request, to tell whether the sheet's copy differs. */
+  function viewKey(r) {
+    return JSON.stringify(['org', 'type', 'date', 'cardholder', 'cardOrg', 'payeeType', 'payTo', 'description', 'requestedBy', 'email', 'status',
+      'issued', 'checkNo', 'notes', 'approvedBy', 'approvedOn', 'approverNotes', 'files'].map((k) => String(r[k] || ''))
+      .concat(Number(r.amount), (r.lines || []).map((l) => (l.org || r.org) + ' ' + l.qb + ' ' + Number(l.amount))));
+  }
+
+  /** The request as it will be once body is saved, shown before the sheet answers. Same rules as the script. */
+  function applyEdits(r, body) {
+    const f = body.form;
+    const out = Object.assign(JSON.parse(JSON.stringify(r)), f);
+    out.approverNotes = r.approverNotes;
+    if (f.type !== 'Credit card') { out.cardholder = ''; out.cardOrg = ''; }
+    out.lines = body.lines.map((l) => {
+      const a = DATA.accounts.find((x) => x.org === (l.org || f.org) && x.qb === l.qb);
+      return { org: l.org || f.org, qb: l.qb, number: a ? a.number : '', name: l.qb === NOT_SURE ? 'Account needed' : a ? a.name : l.qb, amount: l.amount };
+    });
+    // Approving or denying here takes the place of an earlier decision the other way.
+    const decision = (st) => st === 'Approved' || st === 'Paid' ? 'yes' : st === 'Denied' ? 'no' : '';
+    const now = decision(f.status);
+    if (now && (!out.approvedBy || now !== (decision(r.status) || now))) {
+      out.approvedBy = myName();
+      out.approvedOn = today();
+      out.approverNotes = f.approverNotes || '';
+    }
+    if (f.status === 'New') { out.approvedBy = ''; out.approvedOn = ''; out.approverNotes = ''; }
+    out.changedBy = myName();
+    out.changedAt = new Date().toISOString();
+    return out;
+  }
+
+  /** The script's checks, made here first so a change isn't shown and then taken back. */
+  function checkEdits(body) {
+    const f = body.form;
+    if (!f.date) return 'Enter the date.';
+    if (f.type === 'Credit card' && !f.cardholder) return 'Pick whose card was used.';
+    if (!f.payTo) return 'Enter who to pay.';
+    if (!f.description) return 'Describe what was bought and what it\u2019s for.';
+    if (!(f.amount > 0)) return 'Enter the amount.';
+    if (body.lines.some((l) => !l.qb)) return 'Pick an account for each line.';
+    if (body.lines.some((l) => !(l.amount > 0))) return 'Enter an amount for each account.';
+    const cents = body.lines.reduce((n, l) => n + Math.round(l.amount * 100), 0);
+    if (cents !== Math.round(f.amount * 100)) return 'The accounts add up to ' + dollars(cents / 100) + ', not ' + dollars(f.amount) + '.';
+    if (!f.requestedBy) return 'Enter who requested it.';
+    if (f.email && !/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(f.email)) return 'Check the email address.';
+    if (f.status === 'Paid' && !f.issued) return 'Enter the date the payment was issued.';
+    return '';
+  }
+
+  function replaceRequest(r) {
+    const i = DATA.requests.findIndex((x) => x.id === r.id);
+    if (i === -1) DATA.requests.unshift(r); else DATA.requests[i] = r;
+  }
+
+  /** With an approver, approving or denying here emails the office, the same as the approval page. */
+  async function approve() {
+    const v = await dialog({
+      title: 'Approve ' + current.id + '?',
+      body: DATA.approver ? 'The business office gets an email with the request as a PDF to print.' : '',
+      fields: [{ id: 'note', label: 'Note (optional)', type: 'textarea' }],
+      ok: 'Approve',
+    });
+    if (v) save({ status: 'Approved', approverNotes: v.note }, current.id + ' approved.');
+  }
+
+  async function deny() {
+    const v = await dialog({
+      title: 'Deny ' + current.id + '?',
+      body: DATA.approver ? 'The business office gets an email with your reason.' : '',
+      fields: [{ id: 'note', label: 'Why is it denied?', type: 'textarea' }],
+      ok: 'Deny It',
+    });
+    if (!v) return;
+    if (!v.note) return toast('Add a note saying why it\u2019s denied.');
+    save({ status: 'Denied', approverNotes: v.note }, current.id + ' denied.');
+  }
+
+  async function markPaid() {
+    const card = $('#d-type').value === 'Credit card';
+    const v = await dialog({
+      title: 'Mark ' + current.id + ' Paid',
+      body: card ? 'For a credit card purchase, use the date it was entered or reconciled. The check number can stay blank.' : '',
+      fields: [{ id: 'issued', label: 'Date issued', type: 'date', value: $('#d-issued').value || today() },
+        { id: 'checkNo', label: 'Check #' + (card ? ' (optional)' : ''), value: $('#d-checkNo').value }],
+      ok: 'Mark Paid',
+    });
+    if (!v) return;
+    if (!v.issued) return toast('Enter the date issued.');
+    $('#d-issued').value = v.issued;
+    $('#d-checkNo').value = v.checkNo;
+    save({ status: 'Paid' }, current.id + ' marked paid.');
+  }
+
+  async function attach(files) {
+    const items = [];
+    try {
+      for (const file of files) {
+        if (file.type === 'application/pdf' || /\.pdf$/i.test(file.name)) {
+          items.push({ pdf: (await Receipt.pdfInfo(file)).bytes });
+        } else {
+          const page = await Receipt.scan(file);
+          if (page) items.push({ jpeg: page.blob });
+        }
+      }
+      if (!items.length) return;
+      toast('Uploading\u2026', true);
+      const id = current.id;
+      const pdf = await Receipt.buildPdf(items);
+      // Saves still on their way go first, so the versions stay in step.
+      if (queues[id]) await queues[id].tail;
+      const res = await api({ action: 'officeAttach', id: id, receipt: { pdf: pdf } });
+      // Keep any edits in progress: take the new file list and version only.
+      const r = res.request;
+      if (queues[id]) { queues[id].version = r.version; queues[id].sheet = r; }
+      replaceRequest(r);
+      if (!current || current.id !== id) { renderList(); toast('Receipt attached to ' + id + '.', true); return; }
+      const edits = dirty() ? collect() : null;
+      const lines = draftLines;
+      current = JSON.parse(JSON.stringify(r));
+      fileShown = String(r.files).split('\n').filter(Boolean).length - 1;
+      renderDetail();
+      if (edits) { restore(edits, lines); }
+      renderList();
+      toast('Receipt attached.', true);
+    } catch (err) {
+      fail(err);
+    }
+  }
+
+  function restore(edits, lines) {
+    Object.keys(edits.form).forEach((k) => {
+      const el = $('#d-' + k);
+      if (el && k !== 'amount') el.value = edits.form[k];
+    });
+    $('#d-amount').value = isFinite(edits.form.amount) ? edits.form.amount.toFixed(2) : '';
+    draftLines = lines;
+    $('#d-org').dataset.was = edits.form.org;
+    renderLinesEditor();
+    updateTypeFields();
+    updateDirty();
+  }
+
+  // ---- Print --------------------------------------------------------------------------
+
+  /**
+   * A cover sheet laid out like the paper Purchase Request Form, from the saved
+   * request, followed by each page of its receipt.
+   */
+  async function printCover(fromLink) {
+    const r = current;
+    let w;
+    if (fromLink) {
+      // The email's Print link has no click to open a window with, so the
+      // sheet goes in a hidden frame on this page and prints from there.
+      const old = $('#printFrame');
+      if (old) old.remove();
+      const frame = document.createElement('iframe');
+      frame.id = 'printFrame';
+      frame.title = 'Print';
+      frame.style.cssText = 'position:absolute;width:0;height:0;border:0;visibility:hidden';
+      document.body.appendChild(frame);
+      w = frame.contentWindow;
+      toast('Getting ' + r.id + ' ready to print\u2026');
+    } else {
+      if (dirty()) toast('Printing the saved version. Save your changes first to include them.');
+      // Open the window while the click still counts: one opened after waiting for
+      // the receipt would be blocked as a pop-up.
+      w = window.open('', '_blank');
+      if (!w) return toast('The browser blocked the print window. Allow pop-ups for this page and try again.');
+      w.document.write('<!DOCTYPE html><title>' + esc(r.id) + '</title><p style="font:16px system-ui,sans-serif;margin:40px">' +
+        'Getting the receipt for ' + esc(r.id) + '&hellip;</p>');
+    }
+    const receipt = await receiptPages(r);
+    if (w.closed) return;
+    // A labeled box. Empty boxes are left blank to fill in by hand.
+    const field = (label, value, cls) => '<div class="f' + (cls ? ' ' + cls : '') + '"><span class="l">' + esc(label) + '</span>' +
+      '<span class="v">' + esc(value || '') + '</span></div>';
+    const type = (label, on, sub) => '<div class="t' + (on ? ' on' : '') + '"><span class="box">' + (on ? '&#10003;' : '') + '</span>' +
+      '<span>' + esc(label) + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</span></div>';
+    const split = r.lines.length > 1;
+    const lines = split
+      ? '<table class="lines"><tr><th>Account</th><th class="r">Amount</th></tr>' +
+        r.lines.map((l) => '<tr><td>' + esc(accountLabel(l, r.org)) + '</td><td class="r">' + dollars(l.amount) + '</td></tr>').join('') + '</table>' : '';
+    const logo = new URL(ORG_LOGOS[r.org], location.href).href;
+    const html = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>' + esc(r.id) + '</title><style>' +
+      '*{box-sizing:border-box}' +
+      'body{margin:0;background:#fff;font:10.5pt/1.4 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:#1C232B;' +
+      '-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
+      '.sheet{max-width:7.5in;margin:32px auto}' +
+      '.bar{height:6px;border-radius:3px;background:' + (ORG_COLORS[r.org] || '#2B3440') + '}' +
+      'header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 0 14px;border-bottom:1px solid #E1E4E8}' +
+      'header img{height:58px;max-width:3.6in;object-fit:contain}' +
+      '.title{text-align:right}.k,.f .l,h2{font-size:7.5pt;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#5B6470}' +
+      '.id{font-size:24pt;font-weight:700;line-height:1.1;color:#2B3440}' +
+      '.pill{display:inline-block;margin-top:5px;padding:1px 10px;border-radius:999px;background:#EEF0F3;color:#2B3440;font-size:8.5pt;font-weight:600}' +
+      'section{margin-top:16px}h2{margin:0 0 6px;color:#2B3440}' +
+      '.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px}' +
+      '.f{display:block;border:1px solid #CBD0D6;border-radius:6px;padding:5px 10px 7px;background:#fff}' +
+      '.f .l{display:block;margin-bottom:1px}.f .v{display:block;min-height:1.45em;font-size:11pt;white-space:pre-wrap}' +
+      '.f.big .v{font-size:20pt;font-weight:700;line-height:1.2;color:#2B3440}.f.mid .v{font-size:12.5pt;font-weight:600;padding-top:6px}' +
+      '.f.desc .v{min-height:1.35in}' +
+      '.types{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}' +
+      '.t{display:flex;align-items:center;gap:9px;border:1px solid #CBD0D6;border-radius:6px;padding:9px 11px;color:#5B6470;line-height:1.2}' +
+      '.t small{display:block;font-size:8.5pt;font-weight:400;margin-top:2px}' +
+      '.t .box{flex:none;width:16px;height:16px;border:1.5px solid #8A94A3;border-radius:4px;display:grid;place-items:center;font-size:11px;line-height:1}' +
+      '.t.on{background:#2B3440;border-color:#2B3440;color:#fff;font-weight:600}.t.on .box{border-color:#fff;background:#fff;color:#2B3440}' +
+      'table.lines{width:100%;border-collapse:collapse;margin-top:10px;font-size:10pt}' +
+      'table.lines th{text-align:left;font-size:7.5pt;letter-spacing:.12em;text-transform:uppercase;color:#5B6470;padding:4px 10px;border-bottom:1px solid #CBD0D6}' +
+      'table.lines td{padding:5px 10px;border-bottom:1px solid #E1E4E8}table.lines .r{text-align:right;font-variant-numeric:tabular-nums}' +
+      '.office{background:#F4F5F7;border-radius:8px;padding:10px 12px 12px}' +
+      '.card-other{background:#FDF0D5;border:1px solid #E0B65A;border-radius:6px;padding:6px 12px;color:#7A4E00;font-weight:700;font-size:10pt}' +
+      'footer{display:flex;justify-content:space-between;gap:12px;margin-top:16px;padding-top:8px;border-top:1px solid #E1E4E8;font-size:8.5pt;color:#5B6470}' +
+      '.note{margin-top:18px;padding:8px 10px;border:1px solid #CBD0D6;border-radius:6px;font-size:10pt}' +
+      '.rp{break-before:page;page-break-before:always;text-align:center;margin-top:24px}.rp img{max-width:100%;max-height:9.9in}' +
+      '@page{size:letter;margin:0.5in}@media print{.sheet{margin:0}.rp{margin-top:0}}' +
+      '</style></head><body><div class="sheet">' +
+      '<div class="bar"></div>' +
+      '<header><img src="' + esc(logo) + '" alt="' + esc(ORG_NAMES[r.org]) + '">' +
+      '<div class="title"><div class="k">Purchase Request</div><div class="id">' + esc(r.id) + '</div>' +
+      '<span class="pill">' + esc(r.status) + '</span></div></header>' +
+      '<section class="grid">' + field('Today\u2019s date', shortDate(r.submitted)) +
+      field(r.type === 'Invoice' ? 'Invoice date' : 'Date of purchase', shortDate(r.date)) + '</section>' +
+      '<section class="types">' + type('Reimbursement', r.type === 'Reimbursement') +
+      type('Credit Card Purchase', r.type === 'Credit card', r.cardholder) + type('Invoice', r.type === 'Invoice') + '</section>' +
+      (otherCard(r) ? '<section class="card-other">Paid with a ' + esc(ORG_NAMES[r.cardOrg]) + ' card (' + esc(r.cardOrg) + '), for ' + esc(ORG_NAMES[r.org]) + '</section>' : '') +
+      '<section><h2>Make Payable To</h2><div class="grid">' +
+      field('Vendor', r.payeeType === 'Vendor' ? r.payTo : '') + field('Individual', r.payeeType === 'Individual' ? r.payTo : '') + '</div></section>' +
+      '<section>' + field('Description of ministry purchase', r.description, 'desc') + '</section>' +
+      '<section><div class="grid">' + field('Amount requested', dollars(r.amount), 'big') +
+      field('Ministry account', split ? 'Split between ' + r.lines.length + ' accounts (below)' : accountLabel(r.lines[0] || { qb: '', name: r.accounts }, r.org), 'mid') +
+      '</div>' + lines + '</section>' +
+      '<section class="grid">' + field('Requested by', r.requestedBy) +
+      field(r.status === 'Denied' ? 'Denied by' : 'Authorized by', r.approvedBy ? r.approvedBy + ' (' + shortDate(r.approvedOn) + ')' : '') + '</section>' +
+      (r.approverNotes ? '<section>' + field(r.status === 'Denied' ? 'Reason denied' : 'Approver\u2019s note', r.approverNotes) + '</section>' : '') +
+      '<section class="office"><h2>Business Office</h2><div class="grid">' + field('Date issued', shortDate(r.issued)) + field('Check #', r.checkNo) + '</div>' +
+      (r.notes ? '<div style="margin-top:10px">' + field('Notes', r.notes) + '</div>' : '') + '</section>' +
+      '<footer><span>' + esc(ORG_NAMES[r.org]) + '</span><span>Printed ' + esc(shortDate(today())) + '</span></footer>' +
+      receipt + '</div>' +
+      '<script>window.onload=function(){setTimeout(function(){window.focus();window.print()},300)}<\/script></body></html>';
+    w.document.open();
+    w.document.write(html);
+    w.document.close();
+  }
+
+  // The receipt files for printing, fetched as soon as a request is opened so
+  // Print doesn't wait the few seconds the script takes. Only the last one is
+  // kept, keyed by the file list so a newly attached file is fetched again.
+  let receiptFetch = null;
+  function fetchReceipt(r) {
+    const key = r.id + '\n' + r.files;
+    if (!receiptFetch || receiptFetch.key !== key) {
+      const promise = api({ action: 'officeReceipt', id: r.id });
+      receiptFetch = { key, promise };
+      // A failed fetch isn't kept, so Print tries again.
+      promise.catch(() => { if (receiptFetch && receiptFetch.promise === promise) receiptFetch = null; });
+    }
+    return receiptFetch.promise;
+  }
+
+  /** The receipt's pages as images for the print window, or a note saying why there are none. */
+  async function receiptPages(r) {
+    const note = (text) => '<p class="note">' + esc(text) + '</p>';
+    if (!String(r.files || '').trim()) return note(r.receipt === 'To follow' ? 'The invoice is to follow.' : 'No receipt is attached.');
+    try {
+      const res = await fetchReceipt(r);
+      const pages = [];
+      for (const f of res.files) {
+        if (/pdf/i.test(f.type)) pages.push.apply(pages, await Receipt.pageImages(f.data));
+        else if (/^image\//i.test(f.type)) pages.push('data:' + f.type + ';base64,' + f.data);
+      }
+      if (!pages.length) return note('The receipt file is empty.');
+      return pages.map((src, i) => '<div class="rp"><img src="' + src + '" alt="Receipt page ' + (i + 1) + '"></div>').join('');
+    } catch (err) {
+      const why = err.message === 'silent' ? 'the office code needs to be entered again.' : err.message;
+      return note('The receipt couldn\u2019t be added (' + why + '). Print it from Drive instead.');
+    }
+  }
+
+  // ---- CSV ----------------------------------------------------------------------------
+
+  function exportCsv() {
+    const rows = visible();
+    if (!rows.length) return toast('No requests to export.');
+    const head = ['ID', 'Submitted', 'Org', 'Type', 'Purchase Date', 'Fiscal Year', 'Cardholder', 'Card Org', 'Payee Type', 'Pay To', 'Description',
+      'Account Org', 'Account #', 'Account', 'QuickBooks Name', 'Line Amount', 'Request Total', 'Requested By', 'Email', 'Status', 'Approved By',
+      'Approved On', 'Approver Note', 'Date Issued', 'Check #', 'Receipt', 'Receipt Link', 'Office Notes', 'In QuickBooks'];
+    const out = [head];
+    rows.slice().reverse().forEach((r) => {
+      const lines = r.lines.length ? r.lines : [{ number: '', name: r.accounts, qb: '', amount: r.amount }];
+      lines.forEach((l) => {
+        out.push([r.id, r.submitted.replace('T', ' '), r.org, r.type, r.date, fiscalYear(r.date), r.cardholder, r.cardOrg || '', r.payeeType, r.payTo,
+          r.description, l.org || r.org, l.number, l.qb === NOT_SURE ? 'Account needed' : l.name, l.qb === NOT_SURE ? '' : l.qb, Number(l.amount).toFixed(2),
+          Number(r.amount).toFixed(2), r.requestedBy, r.email, r.status, r.approvedBy, r.approvedOn, r.approverNotes, r.issued, r.checkNo, r.receipt,
+          String(r.files || '').split('\n')[0], r.notes, r.inQb || '']);
+      });
+    });
+    const csv = out.map((row) => row.map((v) => {
+      let s = String(v === null || v === undefined ? '' : v).replace(/^'/, '');
+      // Keep spreadsheet programs from running a value as a formula.
+      if (/^[=+\-@]/.test(s) && !/^-?\d/.test(s)) s = "'" + s;
+      return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+    }).join(',')).join('\r\n');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv' }));
+    a.download = 'purchase-requests-' + today() + '.csv';
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  }
+
+  // ---- Settings -------------------------------------------------------------------------
+
+  let acctOrg = 'GBC';
+  let editAccounts = [];
+  let editCards = [];
+  let editMail = [];
+  const settingsDirty = { accounts: false, cards: false, mail: false };
+
+  function renderSettings() {
+    if (!settingsDirty.accounts) editAccounts = DATA.accounts.map((a) => Object.assign({}, a));
+    if (!settingsDirty.cards) editCards = DATA.cardholders.map((c) => Object.assign({}, c));
+    if (!settingsDirty.mail) editMail = DATA.notify.map((m) => Object.assign({}, m));
+    renderAccounts();
+    renderCards();
+    renderMail();
+  }
+
+  function renderAccounts() {
+    $('#acctOrgs').innerHTML = Object.keys(ORG_NAMES).map((k) =>
+      '<button type="button" class="chip" data-acctorg="' + k + '" aria-pressed="' + (k === acctOrg) + '">' + k +
+      '<span class="n">' + editAccounts.filter((a) => a.org === k).length + '</span></button>').join('');
+    const rows = editAccounts.map((a, i) => [a, i]).filter(([a]) => a.org === acctOrg);
+    $('#acctTable').innerHTML = '<thead><tr><th class="chk">Active</th><th>Section</th><th>Group</th><th class="num">Number</th><th>Name</th><th>QuickBooks Name</th><th></th></tr></thead><tbody>' +
+      rows.map(([a, i]) => '<tr class="' + (a.active ? '' : 'off') + '">' +
+        '<td class="chk"><input type="checkbox" data-a="' + i + '" data-k="active"' + (a.active ? ' checked' : '') + ' aria-label="Active"></td>' +
+        '<td><select data-a="' + i + '" data-k="section" aria-label="Section">' + SECTIONS.map((s) => '<option' + (a.section === s ? ' selected' : '') + '>' + s + '</option>').join('') + '</select></td>' +
+        '<td><input type="text" data-a="' + i + '" data-k="group" value="' + esc(a.group) + '" aria-label="Group"></td>' +
+        '<td class="num"><input type="text" data-a="' + i + '" data-k="number" value="' + esc(a.number) + '" aria-label="Number"></td>' +
+        '<td><input type="text" data-a="' + i + '" data-k="name" value="' + esc(a.name) + '" aria-label="Name"></td>' +
+        '<td><input type="text" data-a="' + i + '" data-k="qb" value="' + esc(a.qb) + '" aria-label="QuickBooks name"></td>' +
+        '<td><button type="button" class="linkbtn" data-rmacct="' + i + '">Remove</button></td></tr>').join('') + '</tbody>';
+    $('#saveAccts').disabled = !settingsDirty.accounts;
+  }
+
+  function renderCards() {
+    $('#cardTable').innerHTML = '<thead><tr><th class="chk">Active</th><th class="num">Org</th><th>Name</th><th></th></tr></thead><tbody>' +
+      editCards.map((c, i) => '<tr class="' + (c.active ? '' : 'off') + '">' +
+        '<td class="chk"><input type="checkbox" data-c="' + i + '" data-k="active"' + (c.active ? ' checked' : '') + ' aria-label="Active"></td>' +
+        '<td class="num"><select data-c="' + i + '" data-k="org" aria-label="Organization">' + Object.keys(ORG_NAMES).map((k) => '<option' + (c.org === k ? ' selected' : '') + '>' + k + '</option>').join('') + '</select></td>' +
+        '<td><input type="text" data-c="' + i + '" data-k="name" value="' + esc(c.name) + '" placeholder="First and Last Name" aria-label="Name"></td>' +
+        '<td><button type="button" class="linkbtn" data-rmcard="' + i + '">Remove</button></td></tr>').join('') +
+      (editCards.length ? '' : '<tr><td colspan="4" class="empty">No cardholders yet. Staff type the name on the card.</td></tr>') + '</tbody>';
+    $('#saveCards').disabled = !settingsDirty.cards;
+  }
+
+  function renderMail() {
+    $('#mailTable').innerHTML = '<thead><tr><th>Email</th><th>Name</th><th></th></tr></thead><tbody>' +
+      editMail.map((m, i) => '<tr><td><input type="email" data-m="' + i + '" data-k="email" value="' + esc(m.email) + '" aria-label="Email"></td>' +
+        '<td><input type="text" data-m="' + i + '" data-k="name" value="' + esc(m.name) + '" aria-label="Name"></td>' +
+        '<td><button type="button" class="linkbtn" data-rmmail="' + i + '">Remove</button></td></tr>').join('') + '</tbody>';
+    $('#saveMail').disabled = !settingsDirty.mail;
+  }
+
+  async function saveSettings(kind) {
+    const body = { action: 'officeSettings' };
+    if (kind === 'accounts') body.accounts = editAccounts;
+    if (kind === 'cards') body.cardholders = editCards;
+    if (kind === 'mail') body.notify = editMail.filter((m) => m.email.trim());
+    const btn = { accounts: '#saveAccts', cards: '#saveCards', mail: '#saveMail' }[kind];
+    $(btn).disabled = true;
+    try {
+      const res = await api(body);
+      // Take only the list that was saved: another save may have changed the others since.
+      if (kind === 'accounts') DATA.accounts = res.accounts;
+      if (kind === 'cards') DATA.cardholders = res.cardholders;
+      if (kind === 'mail') DATA.notify = res.notify;
+      settingsDirty[kind] = false;
+      renderSettings();
+      toast('Saved. Staff see the change the next time they open the page.', true);
+    } catch (err) {
+      fail(err);
+      $(btn).disabled = false;
+    }
+  }
+
+  // ---- Events -----------------------------------------------------------------------------
+
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('button, a[data-file]');
+    if (!b) return;
+    if (b.classList.contains('tab')) return showView(b.dataset.view);
+    if (b.dataset.status) { filter.status = b.dataset.status; renderList(); return; }
+    if (b.dataset.qb) return toggleQb(b.dataset.qb);
+    if (b.classList.contains('item')) {
+      if (current && current.id !== b.dataset.id && dirty() && !confirm('Leave ' + current.id + ' without saving your changes?')) return;
+      openRequest(b.dataset.id);
+      return;
+    }
+    if (b.dataset.file !== undefined) { e.preventDefault(); fileShown = Number(b.dataset.file); renderReceiptOnly(); return; }
+    const act = b.dataset.act;
+    if (act === 'close') {
+      if (dirty() && !confirm('Leave without saving your changes?')) return;
+      closeRequest();
+    }
+    if (act === 'save') {
+      // Denying from the Status box still asks for the reason.
+      if ($('#d-status').value === 'Denied' && current.status !== 'Denied') deny(); else save();
+    }
+    if (act === 'undo') openRequest(current.id);
+    if (act === 'approve') approve();
+    if (act === 'deny') deny();
+    if (act === 'paid') markPaid();
+    if (act === 'reopen') save({ status: 'New' }, current.id + ' is back to New.');
+    if (act === 'void') {
+      dialog({ title: 'Void ' + current.id + '?', body: 'It stays on record, marked Void, and drops out of the open list.', ok: 'Void It' })
+        .then((ok) => { if (ok) save({ status: 'Void' }, current.id + ' voided.'); });
+    }
+    if (act === 'print') printCover();
+    if (act === 'attach') { Receipt.warm(); $('#attachInput').click(); }
+    if (act === 'addline') {
+      if (draftLines.length === 1) draftLines[0].amount = isFinite(parseMoney($('#d-amount').value)) ? parseMoney($('#d-amount').value).toFixed(2) : '';
+      draftLines.push({ org: $('#d-org').value, qb: '', amount: '' });
+      renderLinesEditor();
+      updateDirty();
+    }
+    if (b.dataset.rmline !== undefined) {
+      draftLines.splice(Number(b.dataset.rmline), 1);
+      renderLinesEditor();
+      updateDirty();
+    }
+    if (b.dataset.acctorg) { acctOrg = b.dataset.acctorg; renderAccounts(); }
+    if (b.dataset.rmacct !== undefined) { editAccounts.splice(Number(b.dataset.rmacct), 1); settingsDirty.accounts = true; renderAccounts(); }
+    if (b.dataset.rmcard !== undefined) { editCards.splice(Number(b.dataset.rmcard), 1); settingsDirty.cards = true; renderCards(); }
+    if (b.dataset.rmmail !== undefined) { editMail.splice(Number(b.dataset.rmmail), 1); settingsDirty.mail = true; renderMail(); }
+  });
+
+  function renderReceiptOnly() {
+    const edits = dirty() ? collect() : null;
+    const lines = draftLines;
+    renderDetail();
+    if (edits) restore(edits, lines);
+  }
+
+  $('#detail').addEventListener('input', (e) => {
+    if (e.target.dataset.lamt !== undefined) draftLines[Number(e.target.dataset.lamt)].amount = e.target.value;
+    if (e.target.id === 'd-amount' || e.target.dataset.lamt !== undefined) updateLineSum();
+    if (current) updateDirty();
+  });
+  $('#detail').addEventListener('change', (e) => {
+    if (e.target.dataset.line !== undefined) draftLines[Number(e.target.dataset.line)].qb = e.target.value;
+    if (e.target.dataset.lorg !== undefined) {
+      const l = draftLines[Number(e.target.dataset.lorg)];
+      l.org = e.target.value;
+      if (l.qb !== NOT_SURE && !accountsFor(l.org).some((a) => a.qb === l.qb)) l.qb = '';
+      renderLinesEditor();
+    }
+    if (e.target.id === 'd-org') {
+      // Lines on the old organization's accounts move with it; lines on another ministry's stay.
+      const org = e.target.value;
+      const was = e.target.dataset.was;
+      draftLines.forEach((l) => {
+        if (l.org !== was) return;
+        l.org = org;
+        if (l.qb !== NOT_SURE && !accountsFor(org).some((a) => a.qb === l.qb)) l.qb = '';
+      });
+      e.target.dataset.was = org;
+      renderLinesEditor();
+    }
+    if (e.target.id === 'd-type' || e.target.id === 'd-org' || e.target.id === 'd-cardOrg') updateTypeFields();
+    if (current) updateDirty();
+  });
+
+  $('#attachInput').addEventListener('change', (e) => {
+    const files = Array.from(e.target.files || []);
+    e.target.value = '';
+    if (files.length) attach(files);
+  });
+
+  $('#q').addEventListener('input', () => { filter.q = $('#q').value.trim(); renderList(); });
+  $('#orgFilter').addEventListener('change', () => { filter.org = $('#orgFilter').value; fillCards(); renderList(); });
+  $('#cardFilter').addEventListener('change', () => { filter.card = $('#cardFilter').value; renderList(); });
+  $('#fyFilter').addEventListener('change', () => { filter.fy = $('#fyFilter').value; renderList(); });
+  $('#refresh').addEventListener('click', () => load().then(() => toast('Up to date.', true)).catch(fail));
+  $('#exportCsv').addEventListener('click', exportCsv);
+
+  document.addEventListener('input', (e) => {
+    const t = e.target;
+    if (t.dataset.a !== undefined) {
+      editAccounts[Number(t.dataset.a)][t.dataset.k] = t.type === 'checkbox' ? t.checked : t.value;
+      settingsDirty.accounts = true;
+      $('#saveAccts').disabled = false;
+      if (t.type === 'checkbox') t.closest('tr').classList.toggle('off', !t.checked);
+    }
+    if (t.dataset.c !== undefined) {
+      editCards[Number(t.dataset.c)][t.dataset.k] = t.type === 'checkbox' ? t.checked : t.value;
+      settingsDirty.cards = true;
+      $('#saveCards').disabled = false;
+      if (t.type === 'checkbox') t.closest('tr').classList.toggle('off', !t.checked);
+    }
+    if (t.dataset.m !== undefined) {
+      editMail[Number(t.dataset.m)][t.dataset.k] = t.value;
+      settingsDirty.mail = true;
+      $('#saveMail').disabled = false;
+    }
+  });
+  document.addEventListener('change', (e) => {
+    if (e.target.matches('#settingsView select')) e.target.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  $('#addAcct').addEventListener('click', () => {
+    editAccounts.push({ org: acctOrg, section: SECTIONS[0], group: '', number: '', name: '', qb: '', active: true });
+    settingsDirty.accounts = true;
+    renderAccounts();
+    const inputs = $$('#acctTable input[data-k="group"]');
+    inputs[inputs.length - 1].focus();
+  });
+  $('#addCard').addEventListener('click', () => {
+    editCards.push({ org: acctOrg, name: '', active: true });
+    settingsDirty.cards = true;
+    renderCards();
+    const inputs = $$('#cardTable input[data-k="name"]');
+    inputs[inputs.length - 1].focus();
+  });
+  $('#addMail').addEventListener('click', () => {
+    editMail.push({ email: '', name: '' });
+    settingsDirty.mail = true;
+    renderMail();
+    const inputs = $$('#mailTable input[data-k="email"]');
+    inputs[inputs.length - 1].focus();
+  });
+  $('#saveAccts').addEventListener('click', () => saveSettings('accounts'));
+  $('#saveCards').addEventListener('click', () => saveSettings('cards'));
+  $('#saveMail').addEventListener('click', () => saveSettings('mail'));
+
+  window.addEventListener('beforeunload', (e) => {
+    if (dirty() || saving || settingsDirty.accounts || settingsDirty.cards || settingsDirty.mail) { e.preventDefault(); e.returnValue = ''; }
+  });
+  // "#PR-1001" opens a request. "#PR-1001/print", the Print button in the
+  // office's email, opens it and prints it with its receipt.
+  function openFromHash() {
+    const m = /^#([^/]+)(\/print)?$/.exec(location.hash);
+    if (!m) return;
+    if (!current || current.id !== m[1]) openRequest(m[1]);
+    if (!current || current.id !== m[1]) return;
+    // A reload shouldn't print it again.
+    history.replaceState(null, '', '#' + m[1]);
+    if (m[2]) printCover(true);
+  }
+  window.addEventListener('hashchange', () => { if (DATA) openFromHash(); });
+
+  // ---- Start ------------------------------------------------------------------------------
+
+  function showView(view) {
+    $$('.tab').forEach((t) => t.setAttribute('aria-selected', String(t.dataset.view === view)));
+    $('#requestsView').hidden = view !== 'requests';
+    $('#settingsView').hidden = view !== 'settings';
+    if (view === 'settings') renderSettings();
+    sizeSplit();
+  }
+
+  function sizeSplit() {
+    const top = $('#split').getBoundingClientRect().top + window.scrollY;
+    document.documentElement.style.setProperty('--head', Math.round(top) + 'px');
+  }
+  window.addEventListener('resize', sizeSplit);
+
+  async function signedIn() {
+    $('#loading').hidden = false;
+    await load();
+    $('#loading').hidden = true;
+    $('#tabs').hidden = false;
+    $('#who').hidden = false;
+    showView('requests');
+    openFromHash();
+  }
+
+  (async function start() {
+    try {
+      await signedIn();
+    } catch (err) {
+      $('#loading').textContent = err.message;
+    }
+  })();
+</script>
+</body>
+</html>

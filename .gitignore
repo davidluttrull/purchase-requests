@@ -9,3 +9,8 @@ SETUP.md
 
 # Guides hold the office code.
 Guides/
+
+# Cloudflare Worker: installed packages, local database, local settings.
+node_modules/
+.wrangler/
+.dev.vars
