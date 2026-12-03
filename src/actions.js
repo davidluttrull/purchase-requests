@@ -483,8 +483,9 @@ export async function retryStuckEmails(env) {
 
 /** Everything the office page shows: every request with its lines, and the lists it manages. */
 export async function officeLoad(env, user) {
-  const [requests, accounts, cardholders, notify, settings] = await Promise.all([
+  const [requests, accounts, cardholders, notify, settings, officeUsers] = await Promise.all([
     DB.listRequests(env.DB), DB.readAccounts(env.DB), DB.readCardholders(env.DB), DB.readNotify(env.DB), DB.readSettings(env.DB),
+    DB.readOfficeUsers(env.DB),
   ]);
   return {
     status: 'ok',
@@ -492,6 +493,7 @@ export async function officeLoad(env, user) {
     accounts: accounts,
     cardholders: cardholders,
     notify: notify,
+    officeUsers: officeUsers,
     approver: (approverOf(settings) || {}).name || '',
     folderSet: !!G.folderIdFromLink(settings.folder),
     testMode: cleanEmail(settings.test_email),
@@ -676,7 +678,46 @@ export async function officeSettings(env, body, user) {
     });
     await DB.replaceNotify(env.DB, rows, { at: at, who: who, change: 'Notify emails saved: ' + rows.map((r) => r.email).join(', ') });
   }
+  if (Array.isArray(body.officeUsers)) {
+    const me = (await saveOfficeUsers(env, body.officeUsers, user, at)).find((u) => u.email === user.email);
+    user = { email: user.email, name: me.name };
+  }
   return officeLoad(env, user);
+}
+
+// Cloudflare Access lets in any ICA Google account; this list decides which of
+// them get past the sign-in. New names have to be ICA accounts, since no other
+// account can sign in.
+const OFFICE_DOMAIN = '@indianachristianacademy.org';
+
+async function saveOfficeUsers(env, list, user, at) {
+  const before = await DB.readOfficeUsers(env.DB);
+  const had = {};
+  before.forEach((u) => { had[u.email] = u.name; });
+  const seen = {};
+  const rows = list.map((u) => {
+    u = u || {};
+    const typed = String(u.email || '').trim();
+    const lower = typed.toLowerCase();
+    const email = lower in had ? lower : cleanEmail(typed).toLowerCase();
+    if (!email) throw new Oops('"' + typed + '" isn\u2019t an email address.');
+    if (!(email in had) && !email.endsWith(OFFICE_DOMAIN)) throw new Oops(email + ' can\u2019t sign in here. Only ' + OFFICE_DOMAIN.slice(1) + ' Google accounts can.');
+    if (seen[email]) throw new Oops(email + ' is listed twice.');
+    seen[email] = true;
+    const name = personName(u.name);
+    if (!name) throw new Oops('Give ' + email + ' a name. It\u2019s what the change log shows.');
+    return { email: email, name: name };
+  });
+  if (!seen[user.email]) throw new Oops('You can\u2019t take yourself off the list. Ask someone else on it to do that.');
+  const added = rows.filter((u) => !(u.email in had)).map((u) => u.email + ' (' + u.name + ')');
+  const removed = before.filter((u) => !seen[u.email]).map((u) => u.email);
+  const renamed = rows.filter((u) => u.email in had && had[u.email] !== u.name).map((u) => u.email + ' is now ' + u.name);
+  const parts = [];
+  if (added.length) parts.push('added ' + added.join(', '));
+  if (removed.length) parts.push('removed ' + removed.join(', '));
+  if (renamed.length) parts.push(renamed.join(', '));
+  if (parts.length) await DB.replaceOfficeUsers(env.DB, rows, { at: at, who: user.name, change: 'Office users: ' + parts.join('; ') });
+  return rows;
 }
 
 // ---- One-time import from the Sheet ----------------------------------------------------

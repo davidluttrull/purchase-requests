@@ -148,6 +148,7 @@
   .settings { max-width: 1100px; margin: 0 auto; padding: 16px 18px 60px; display: grid; gap: 16px; }
   .settings h2 { margin: 0 0 4px; font-size: 18px; }
   .settings p.help { margin: 0 0 10px; color: var(--muted); font-size: 14px; }
+  .settings .you { color: var(--muted); font-size: 14px; padding: 0 6px; }
   .orgtabs { display: flex; gap: 4px; margin-bottom: 10px; }
   table.edit { width: 100%; border-collapse: collapse; font-size: 14px; }
   table.edit th { text-align: left; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); padding: 6px 4px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--card); }
@@ -244,6 +245,13 @@
         <div class="tablewrap"><table class="edit" id="mailTable"></table></div>
         <div class="rowbtns"><button type="button" class="btn" id="addMail">Add Email</button><span class="spacer"></span>
           <button type="button" class="btn primary" id="saveMail" disabled>Save Emails</button></div>
+      </div>
+      <div class="panel">
+        <h2>Who Can Use This Page</h2>
+        <p class="help">These people can sign in here with their @indianachristianacademy.org Google account. The name is what the change log shows. Changes take effect on their next click. You can&rsquo;t remove yourself; ask someone else on the list.</p>
+        <div class="tablewrap"><table class="edit" id="userTable"></table></div>
+        <div class="rowbtns"><button type="button" class="btn" id="addUser">Add Person</button><span class="spacer"></span>
+          <button type="button" class="btn primary" id="saveUsers" disabled>Save People</button></div>
       </div>
     </div>
   </section>
@@ -1138,15 +1146,18 @@
   let editAccounts = [];
   let editCards = [];
   let editMail = [];
-  const settingsDirty = { accounts: false, cards: false, mail: false };
+  let editUsers = [];
+  const settingsDirty = { accounts: false, cards: false, mail: false, users: false };
 
   function renderSettings() {
     if (!settingsDirty.accounts) editAccounts = DATA.accounts.map((a) => Object.assign({}, a));
     if (!settingsDirty.cards) editCards = DATA.cardholders.map((c) => Object.assign({}, c));
     if (!settingsDirty.mail) editMail = DATA.notify.map((m) => Object.assign({}, m));
+    if (!settingsDirty.users) editUsers = (DATA.officeUsers || []).map((u) => Object.assign({}, u));
     renderAccounts();
     renderCards();
     renderMail();
+    renderUsers();
   }
 
   function renderAccounts() {
@@ -1185,12 +1196,25 @@
     $('#saveMail').disabled = !settingsDirty.mail;
   }
 
+  function renderUsers() {
+    const me = DATA.user && DATA.user.email;
+    $('#userTable').innerHTML = '<thead><tr><th>Email</th><th>Name</th><th></th></tr></thead><tbody>' +
+      editUsers.map((u, i) => {
+        const mine = u.email && u.email.toLowerCase() === me;
+        return '<tr><td><input type="email" data-u="' + i + '" data-k="email" value="' + esc(u.email) + '" placeholder="name@indianachristianacademy.org" aria-label="Email"' + (mine ? ' readonly' : '') + '></td>' +
+          '<td><input type="text" data-u="' + i + '" data-k="name" value="' + esc(u.name) + '" placeholder="First and Last Name" aria-label="Name"></td>' +
+          '<td>' + (mine ? '<span class="you">You</span>' : '<button type="button" class="linkbtn" data-rmuser="' + i + '">Remove</button>') + '</td></tr>';
+      }).join('') + '</tbody>';
+    $('#saveUsers').disabled = !settingsDirty.users;
+  }
+
   async function saveSettings(kind) {
     const body = { action: 'officeSettings' };
     if (kind === 'accounts') body.accounts = editAccounts;
     if (kind === 'cards') body.cardholders = editCards;
     if (kind === 'mail') body.notify = editMail.filter((m) => m.email.trim());
-    const btn = { accounts: '#saveAccts', cards: '#saveCards', mail: '#saveMail' }[kind];
+    if (kind === 'users') body.officeUsers = editUsers.filter((u) => u.email.trim() || u.name.trim());
+    const btn = { accounts: '#saveAccts', cards: '#saveCards', mail: '#saveMail', users: '#saveUsers' }[kind];
     $(btn).disabled = true;
     try {
       const res = await api(body);
@@ -1198,9 +1222,10 @@
       if (kind === 'accounts') DATA.accounts = res.accounts;
       if (kind === 'cards') DATA.cardholders = res.cardholders;
       if (kind === 'mail') DATA.notify = res.notify;
+      if (kind === 'users') { DATA.officeUsers = res.officeUsers; DATA.user = res.user; }
       settingsDirty[kind] = false;
       renderSettings();
-      toast('Saved. Staff see the change the next time they open the page.', true);
+      toast(kind === 'users' ? 'Saved.' : 'Saved. Staff see the change the next time they open the page.', true);
     } catch (err) {
       fail(err);
       $(btn).disabled = false;
@@ -1256,6 +1281,7 @@
     if (b.dataset.rmacct !== undefined) { editAccounts.splice(Number(b.dataset.rmacct), 1); settingsDirty.accounts = true; renderAccounts(); }
     if (b.dataset.rmcard !== undefined) { editCards.splice(Number(b.dataset.rmcard), 1); settingsDirty.cards = true; renderCards(); }
     if (b.dataset.rmmail !== undefined) { editMail.splice(Number(b.dataset.rmmail), 1); settingsDirty.mail = true; renderMail(); }
+    if (b.dataset.rmuser !== undefined) { editUsers.splice(Number(b.dataset.rmuser), 1); settingsDirty.users = true; renderUsers(); }
   });
 
   function renderReceiptOnly() {
@@ -1326,6 +1352,11 @@
       settingsDirty.mail = true;
       $('#saveMail').disabled = false;
     }
+    if (t.dataset.u !== undefined) {
+      editUsers[Number(t.dataset.u)][t.dataset.k] = t.value;
+      settingsDirty.users = true;
+      $('#saveUsers').disabled = false;
+    }
   });
   document.addEventListener('change', (e) => {
     if (e.target.matches('#settingsView select')) e.target.dispatchEvent(new Event('input', { bubbles: true }));
@@ -1354,9 +1385,17 @@
   $('#saveAccts').addEventListener('click', () => saveSettings('accounts'));
   $('#saveCards').addEventListener('click', () => saveSettings('cards'));
   $('#saveMail').addEventListener('click', () => saveSettings('mail'));
+  $('#addUser').addEventListener('click', () => {
+    editUsers.push({ email: '', name: '' });
+    settingsDirty.users = true;
+    renderUsers();
+    const inputs = $$('#userTable input[data-k="email"]');
+    inputs[inputs.length - 1].focus();
+  });
+  $('#saveUsers').addEventListener('click', () => saveSettings('users'));
 
   window.addEventListener('beforeunload', (e) => {
-    if (dirty() || saving || settingsDirty.accounts || settingsDirty.cards || settingsDirty.mail) { e.preventDefault(); e.returnValue = ''; }
+    if (dirty() || saving || settingsDirty.accounts || settingsDirty.cards || settingsDirty.mail || settingsDirty.users) { e.preventDefault(); e.returnValue = ''; }
   });
   // "#PR-1001" opens a request. "#PR-1001/print", the Print button in the
   // office's email, opens it and prints it with its receipt.

@@ -247,6 +247,19 @@ export async function officeUser(db, email) {
   return db.prepare('SELECT email, name FROM office_users WHERE email = ?').bind(String(email).toLowerCase()).first();
 }
 
+export async function readOfficeUsers(db) {
+  const r = await db.prepare('SELECT email, name FROM office_users ORDER BY name COLLATE NOCASE, email').all();
+  return r.results.map((u) => ({ email: u.email, name: u.name }));
+}
+
+/** Replaces the office user list, with its change log entry, in one batch. */
+export async function replaceOfficeUsers(db, rows, logEntry) {
+  const statements = [db.prepare('DELETE FROM office_users')];
+  rows.forEach((u) => statements.push(db.prepare('INSERT INTO office_users (email, name) VALUES (?, ?)').bind(u.email, u.name)));
+  if (logEntry) statements.push(db.prepare('INSERT INTO change_log (at, who, request_id, change) VALUES (?, ?, ?, ?)').bind(logEntry.at, logEntry.who, '', logEntry.change));
+  await db.batch(statements);
+}
+
 // ---- One-time import from the Sheet --------------------------------------------------
 
 /**
