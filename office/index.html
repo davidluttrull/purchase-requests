@@ -86,7 +86,16 @@
   .item .l1 { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; font-size: 13px; color: var(--muted); }
   .item .l2 { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .item .l3 { font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .item .amt { grid-column: 3; grid-row: 1 / span 3; align-self: center; font-weight: 700; font-variant-numeric: tabular-nums; font-size: 16px; }
+  .item .amt { grid-column: 3; grid-row: 2 / span 2; align-self: center; justify-self: end; font-weight: 700; font-variant-numeric: tabular-nums; font-size: 16px; }
+  /* In QB / Not in QB sits over the space saved for it above the amount, outside the item so it doesn't open the request. */
+  .row { position: relative; }
+  .item .qbspace { grid-column: 3; grid-row: 1; width: 84px; height: 26px; }
+  .qb { position: absolute; top: 10px; right: 14px; width: 84px; height: 26px; padding: 0 8px; border-radius: 999px; font-size: 12.5px; font-weight: 700;
+    white-space: nowrap; border: 1px dashed var(--line-strong); background: var(--card); color: var(--muted); }
+  .qb:hover { border-color: var(--muted); color: var(--ink); }
+  .qb[aria-pressed="true"] { border: 1px solid var(--ok); background: var(--ok); color: #fff; }
+  .qb[aria-pressed="true"]:hover { filter: brightness(1.08); color: #fff; }
+  .qb:disabled { opacity: .6; cursor: progress; }
   .empty { padding: 30px 18px; color: var(--muted); text-align: center; }
   .sum { padding: 8px 14px; font-size: 13px; color: var(--muted); border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
 
@@ -470,7 +479,7 @@
     if (filter.fy && fiscalYear(r.date) !== filter.fy) return false;
     if (filter.q) {
       const hay = [r.id, r.org, r.type, r.payTo, r.requestedBy, r.email, r.description, r.accounts, r.cardholder, r.cardOrg, r.checkNo,
-        r.notes, r.approverNotes, dollars(r.amount), String(r.amount), flags(r).join(' ')].join(' ').toLowerCase();
+        r.notes, r.approverNotes, dollars(r.amount), String(r.amount), flags(r).join(' '), r.inQb ? 'in qb quickbooks' : 'not in qb'].join(' ').toLowerCase();
       if (!filter.q.toLowerCase().split(/\s+/).every((w) => hay.indexOf(w) !== -1)) return false;
     }
     return true;
@@ -487,15 +496,56 @@
     const total = rows.filter((r) => r.status !== 'Void').reduce((n, r) => n + Math.round(r.amount * 100), 0) / 100;
     $('#list').innerHTML = (rows.length ? '<div class="sum">' + rows.length + (rows.length === 1 ? ' request' : ' requests') + ' &middot; ' + dollars(total) + '</div>' : '') +
       (rows.length ? rows.map((r) =>
-        '<button type="button" class="item" data-id="' + esc(r.id) + '" aria-current="' + (current && current.id === r.id) + '">' +
+        '<div class="row"><button type="button" class="item" data-id="' + esc(r.id) + '" aria-current="' + (current && current.id === r.id) + '">' +
         '<span class="bar org-' + esc(r.org) + '"></span>' +
         '<span class="l1"><b>' + esc(r.id) + '</b><span class="badge org-' + esc(r.org) + '">' + esc(r.org) + '</span>' +
         '<span class="badge st-' + esc(r.status) + '">' + esc(r.status) + '</span>' +
         flags(r).map((f) => '<span class="badge flag">' + esc(f) + '</span>').join('') + '</span>' +
-        '<span class="amt">' + dollars(r.amount) + '</span>' +
+        (qbShown(r) ? '<span class="qbspace"></span>' : '') + '<span class="amt">' + dollars(r.amount) + '</span>' +
         '<span class="l2">' + esc(r.payTo) + '</span>' +
-        '<span class="l3">' + esc(r.requestedBy) + ' &middot; ' + esc(shortDate(r.date)) + ' &middot; ' + esc(r.type) + '</span></button>').join('')
+        '<span class="l3">' + esc(r.requestedBy) + ' &middot; ' + esc(shortDate(r.date)) + ' &middot; ' + esc(r.type) + '</span></button>' +
+        qbButton(r) + '</div>').join('')
         : '<p class="empty">No requests match.</p>');
+  }
+
+  /** No button on a denied or voided request, unless it was already entered. */
+  function qbShown(r) { return !!r.inQb || (r.status !== 'Denied' && r.status !== 'Void'); }
+
+  function qbButton(r) {
+    if (!qbShown(r)) return '';
+    const on = !!r.inQb;
+    return '<button type="button" class="qb" data-qb="' + esc(r.id) + '" aria-pressed="' + on + '"' + (qbBusy[r.id] ? ' disabled' : '') +
+      ' title="' + (on ? 'Entered in QuickBooks: ' + esc(r.inQb) + '. Click to mark it not entered.' : 'Click once it\u2019s entered in QuickBooks.') + '">' +
+      (on ? '\u2713 In QB' : 'Not in QB') + '</button>';
+  }
+
+  const qbBusy = {};
+
+  /** Marks a request in or out of QuickBooks right from the list. The list changes at once and the sheet catches up. */
+  async function toggleQb(id) {
+    const r = DATA.requests.find((x) => x.id === id);
+    if (!r || qbBusy[id]) return;
+    const was = r.inQb || '';
+    const set = (v) => {
+      r.inQb = v;
+      if (current && current.id === id) { current.inQb = v; if ($('#d-meta')) $('#d-meta').innerHTML = metaHtml(current); }
+    };
+    const d = new Date();
+    set(was ? '' : (store((s) => s.getItem(KEY.name)) || 'Office') + ', ' + (d.getMonth() + 1) + '/' + d.getDate() + '/' + d.getFullYear());
+    qbBusy[id] = true;
+    saving++;
+    renderList();
+    try {
+      const res = await api({ action: 'officeQb', id: id, inQb: !was });
+      set(res.inQb || '');
+    } catch (err) {
+      set(was);
+      if (err.message !== 'silent') toast('Couldn\u2019t mark ' + id + ': ' + err.message);
+    } finally {
+      delete qbBusy[id];
+      saving--;
+      renderList();
+    }
   }
 
   // ---- One request ------------------------------------------------------------------
@@ -612,6 +662,7 @@
     if (r.status === 'New' && DATA.approver) meta.push('Waiting for ' + esc(DATA.approver) + '\u2019s approval');
     if (r.approvedBy) meta.push((r.status === 'Denied' ? 'Denied by ' : 'Approved by ') + esc(r.approvedBy) + ' on ' + shortDate(r.approvedOn));
     if (r.status === 'Paid') meta.push('Paid ' + shortDate(r.issued) + (r.checkNo ? ', check #' + esc(r.checkNo) : ''));
+    if (qbShown(r)) meta.push(r.inQb ? 'In QuickBooks (' + esc(r.inQb) + ')' : 'Not in QuickBooks yet');
     if (r.changedBy) meta.push('Last changed by ' + esc(r.changedBy) + ' ' + stamp(r.changedAt));
     return meta.join(' &middot; ');
   }
@@ -1065,7 +1116,7 @@
     if (!rows.length) return toast('No requests to export.');
     const head = ['ID', 'Submitted', 'Org', 'Type', 'Purchase Date', 'Fiscal Year', 'Cardholder', 'Card Org', 'Payee Type', 'Pay To', 'Description',
       'Account Org', 'Account #', 'Account', 'QuickBooks Name', 'Line Amount', 'Request Total', 'Requested By', 'Email', 'Status', 'Approved By',
-      'Approved On', 'Approver Note', 'Date Issued', 'Check #', 'Receipt', 'Receipt Link', 'Office Notes'];
+      'Approved On', 'Approver Note', 'Date Issued', 'Check #', 'Receipt', 'Receipt Link', 'Office Notes', 'In QuickBooks'];
     const out = [head];
     rows.slice().reverse().forEach((r) => {
       const lines = r.lines.length ? r.lines : [{ number: '', name: r.accounts, qb: '', amount: r.amount }];
@@ -1073,7 +1124,7 @@
         out.push([r.id, r.submitted.replace('T', ' '), r.org, r.type, r.date, fiscalYear(r.date), r.cardholder, r.cardOrg || '', r.payeeType, r.payTo,
           r.description, l.org || r.org, l.number, l.qb === NOT_SURE ? 'Account needed' : l.name, l.qb === NOT_SURE ? '' : l.qb, Number(l.amount).toFixed(2),
           Number(r.amount).toFixed(2), r.requestedBy, r.email, r.status, r.approvedBy, r.approvedOn, r.approverNotes, r.issued, r.checkNo, r.receipt,
-          String(r.files || '').split('\n')[0], r.notes]);
+          String(r.files || '').split('\n')[0], r.notes, r.inQb || '']);
       });
     });
     const csv = out.map((row) => row.map((v) => {
@@ -1172,6 +1223,7 @@
     if (!b) return;
     if (b.classList.contains('tab')) return showView(b.dataset.view);
     if (b.dataset.status) { filter.status = b.dataset.status; renderList(); return; }
+    if (b.dataset.qb) return toggleQb(b.dataset.qb);
     if (b.classList.contains('item')) {
       if (current && current.id !== b.dataset.id && dirty() && !confirm('Leave ' + current.id + ' without saving your changes?')) return;
       openRequest(b.dataset.id);
